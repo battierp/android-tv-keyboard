@@ -6,22 +6,24 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
-import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
 import com.example.data.FocusAccent
+import com.example.data.GitHubUpdater
 import com.example.data.KeyDensity
 import com.example.data.KeyboardPreferencesRepository
 import com.example.data.KeyboardSettings
 import com.example.data.OverlayOpacity
+import com.example.data.UpdateCheckResult
+import com.example.data.UpdateInstallState
 import com.example.ime.TvKeyboardService
-import com.example.keyboard.ImeActionLabel
-import com.example.keyboard.KeyboardController
-import com.example.keyboard.TextInputTarget
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,20 +38,26 @@ data class CompanionStatusUiState(
   val isImeDefault: Boolean = false,
   val hasHardwareKeyboard: Boolean = false,
   val settingsFallbackNotice: Boolean = false,
-  val playgroundValue: TextFieldValue = TextFieldValue(""),
-  val playgroundSubmittedText: String? = null,
   val systemTestText: String = "",
-  val dpadCaptureActive: Boolean = false,
+  val repoInput: String = "",
+  val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
+  val updateInstallState: UpdateInstallState = UpdateInstallState.Idle,
 )
 
 class CompanionViewModel(application: Application) : AndroidViewModel(application) {
 
   private val repository = KeyboardPreferencesRepository(application.applicationContext)
-  private val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
   private val imm = application.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+  private var hasInitializedRepoInput = false
+  private var pendingApkFile: File? = null
 
   val settings: StateFlow<KeyboardSettings> = repository.settingsFlow
-    .onEach { updated -> playgroundController.settings = updated }
+    .onEach { loaded ->
+      if (!hasInitializedRepoInput && loaded.githubRepo.isNotBlank()) {
+        hasInitializedRepoInput = true
+        _statusState.update { it.copy(repoInput = loaded.githubRepo) }
+      }
+    }
     .stateIn(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(5_000),
@@ -59,18 +67,8 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
   private val _statusState = MutableStateFlow(CompanionStatusUiState())
   val statusState: StateFlow<CompanionStatusUiState> = _statusState.asStateFlow()
 
-  val playgroundController = KeyboardController(viewModelScope)
-
-  private var composingRange: IntRange? = null
-  private var onNavigateToSettings: (() -> Unit)? = null
-
   init {
-    playgroundController.attachTarget(PlaygroundInputTarget(), ImeActionLabel.SEARCH)
     refreshSystemImeStatus()
-  }
-
-  fun bindNavigationCallbacks(openSettings: () -> Unit) {
-    onNavigateToSettings = openSettings
   }
 
   fun refreshSystemImeStatus() {
@@ -102,6 +100,19 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
+  fun onAppResumed(context: Context) {
+    refreshSystemImeStatus()
+    val apk = pendingApkFile
+    if (
+      apk != null &&
+      apk.exists() &&
+      _statusState.value.updateInstallState == UpdateInstallState.NeedsInstallPermission &&
+      canInstallUnknownApps(context)
+    ) {
+      launchApkInstaller(context, apk)
+    }
+  }
+
   fun openSystemKeyboardSettings(context: Context) {
     val imeIntent = Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -122,20 +133,147 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     imm?.showInputMethodPicker()
   }
 
-  fun setDpadCaptureActive(active: Boolean) {
-    _statusState.update { it.copy(dpadCaptureActive = active) }
-  }
-
-  fun clearPlayground() {
-    composingRange = null
-    _statusState.update {
-      it.copy(playgroundValue = TextFieldValue(""), playgroundSubmittedText = null)
-    }
-    playgroundController.syncComposingFromTarget()
-  }
-
   fun updateSystemTestText(value: String) {
     _statusState.update { it.copy(systemTestText = value) }
+  }
+
+  fun clearSystemTestText() {
+    _statusState.update { it.copy(systemTestText = "") }
+  }
+
+  fun updateRepoInput(value: String) {
+    hasInitializedRepoInput = true
+    _statusState.update { it.copy(repoInput = value) }
+  }
+
+  fun checkForUpdates() {
+    val normalized = GitHubUpdater.normalizeRepo(_statusState.value.repoInput)
+    _statusState.update {
+      it.copy(
+        repoInput = normalized,
+        updateCheckResult = UpdateCheckResult.Checking,
+        updateInstallState = UpdateInstallState.Idle,
+      )
+    }
+    viewModelScope.launch {
+      if (normalized.isNotBlank()) {
+        repository.setGithubRepo(normalized)
+      }
+      val result = GitHubUpdater.checkLatestRelease(
+        repoInput = normalized,
+        currentVersionName = BuildConfig.VERSION_NAME,
+      )
+      _statusState.update { it.copy(updateCheckResult = result) }
+    }
+  }
+
+  fun downloadAndInstallUpdate(context: Context, apkUrl: String) {
+    if (_statusState.value.updateInstallState is UpdateInstallState.Downloading) return
+    _statusState.update { it.copy(updateInstallState = UpdateInstallState.Downloading(0f)) }
+
+    viewModelScope.launch {
+      val result = GitHubUpdater.downloadApk(
+        context = context.applicationContext,
+        downloadUrl = apkUrl,
+        userAgent = "LuminaKeysTV/${BuildConfig.VERSION_NAME}",
+        onProgress = { progress ->
+          _statusState.update {
+            it.copy(updateInstallState = UpdateInstallState.Downloading(progress))
+          }
+        },
+      )
+      result.fold(
+        onSuccess = { apkFile ->
+          pendingApkFile = apkFile
+          if (canInstallUnknownApps(context)) {
+            launchApkInstaller(context, apkFile)
+          } else {
+            _statusState.update {
+              it.copy(updateInstallState = UpdateInstallState.NeedsInstallPermission)
+            }
+          }
+        },
+        onFailure = { error ->
+          _statusState.update {
+            it.copy(
+              updateInstallState = UpdateInstallState.Error(
+                error.localizedMessage ?: "Failed to download APK."
+              )
+            )
+          }
+        },
+      )
+    }
+  }
+
+  fun openInstallUnknownAppsSettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      val intent = Intent(
+        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+        Uri.parse("package:${context.packageName}"),
+      ).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      try {
+        context.startActivity(intent)
+        return
+      } catch (_: ActivityNotFoundException) {
+        // Fallback below for OEM TV boxes
+      }
+    }
+    val fallback = Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(fallback) }
+  }
+
+  fun retryPendingInstall(context: Context) {
+    val apk = pendingApkFile ?: return
+    if (!apk.exists()) return
+    if (canInstallUnknownApps(context)) {
+      launchApkInstaller(context, apk)
+    } else {
+      openInstallUnknownAppsSettings(context)
+    }
+  }
+
+  fun openUpdateUrl(context: Context, url: String) {
+    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    runCatching { context.startActivity(intent) }
+  }
+
+  private fun canInstallUnknownApps(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      context.packageManager.canRequestPackageInstalls()
+    } else {
+      true
+    }
+  }
+
+  private fun launchApkInstaller(context: Context, apkFile: File) {
+    try {
+      val contentUri = FileProvider.getUriForFile(
+        context,
+        "${context.packageName}.fileprovider",
+        apkFile,
+      )
+      val installIntent = Intent(Intent.ACTION_VIEW).apply {
+        setDataAndType(contentUri, "application/vnd.android.package-archive")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      context.startActivity(installIntent)
+      _statusState.update { it.copy(updateInstallState = UpdateInstallState.ReadyToInstall) }
+    } catch (e: Exception) {
+      _statusState.update {
+        it.copy(
+          updateInstallState = UpdateInstallState.Error(
+            "Unable to launch package installer: ${e.localizedMessage ?: "error"}"
+          )
+        )
+      }
+    }
   }
 
   fun setFocusAccent(accent: FocusAccent) {
@@ -164,120 +302,5 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun setKeyClickSound(enabled: Boolean) {
     viewModelScope.launch { repository.setKeyClickSound(enabled) }
-  }
-
-  private inner class PlaygroundInputTarget : TextInputTarget {
-    override fun getTextBeforeCursor(length: Int): String {
-      val value = _statusState.value.playgroundValue
-      val caret = value.selection.start.coerceIn(0, value.text.length)
-      val start = (caret - length).coerceAtLeast(0)
-      return value.text.substring(start, caret)
-    }
-
-    override fun commitText(text: String) {
-      _statusState.update { state ->
-        val current = state.playgroundValue
-        val range = composingRange
-        val newText: String
-        val newCursor: Int
-        if (range != null && range.first >= 0 && range.last < current.text.length) {
-          newText = current.text.substring(0, range.first) + text +
-            current.text.substring(range.last + 1)
-          newCursor = range.first + text.length
-        } else {
-          val selStart = current.selection.min.coerceIn(0, current.text.length)
-          val selEnd = current.selection.max.coerceIn(0, current.text.length)
-          newText = current.text.substring(0, selStart) + text + current.text.substring(selEnd)
-          newCursor = selStart + text.length
-        }
-        composingRange = null
-        state.copy(
-          playgroundValue = TextFieldValue(
-            text = newText,
-            selection = TextRange(newCursor),
-          ),
-          playgroundSubmittedText = null,
-        )
-      }
-    }
-
-    override fun setComposingText(text: String) {
-      _statusState.update { state ->
-        val current = state.playgroundValue
-        val range = composingRange
-        val start: Int
-        val endExclusive: Int
-        if (range != null && range.first >= 0 && range.last < current.text.length) {
-          start = range.first
-          endExclusive = range.last + 1
-        } else {
-          start = current.selection.min.coerceIn(0, current.text.length)
-          endExclusive = current.selection.max.coerceIn(0, current.text.length)
-        }
-        val newText = current.text.substring(0, start) + text + current.text.substring(endExclusive)
-        val newCursor = start + text.length
-        composingRange = if (text.isNotEmpty()) start until newCursor else null
-        state.copy(
-          playgroundValue = TextFieldValue(
-            text = newText,
-            selection = TextRange(newCursor),
-          ),
-          playgroundSubmittedText = null,
-        )
-      }
-    }
-
-    override fun finishComposingText() {
-      composingRange = null
-    }
-
-    override fun deleteBeforeCursor(count: Int) {
-      composingRange = null
-      _statusState.update { state ->
-        val current = state.playgroundValue
-        val selStart = current.selection.min.coerceIn(0, current.text.length)
-        val selEnd = current.selection.max.coerceIn(0, current.text.length)
-        if (selStart != selEnd) {
-          val newText = current.text.removeRange(selStart, selEnd)
-          state.copy(playgroundValue = TextFieldValue(newText, TextRange(selStart)))
-        } else {
-          val deleteStart = (selStart - count).coerceAtLeast(0)
-          val newText = current.text.removeRange(deleteStart, selStart)
-          state.copy(playgroundValue = TextFieldValue(newText, TextRange(deleteStart)))
-        }
-      }
-    }
-
-    override fun moveCursor(delta: Int) {
-      composingRange = null
-      _statusState.update { state ->
-        val current = state.playgroundValue
-        val newPos = (current.selection.start + delta).coerceIn(0, current.text.length)
-        state.copy(playgroundValue = current.copy(selection = TextRange(newPos)))
-      }
-    }
-
-    override fun performPrimaryAction() {
-      composingRange = null
-      _statusState.update { state ->
-        state.copy(playgroundSubmittedText = state.playgroundValue.text)
-      }
-    }
-
-    override fun dismissKeyboard() {
-      _statusState.update { it.copy(dpadCaptureActive = false) }
-    }
-
-    override fun switchSystemKeyboard() {
-      showSystemKeyboardPicker()
-    }
-
-    override fun openCompanionSettings() {
-      onNavigateToSettings?.invoke()
-    }
-
-    override fun playKeyClickSound() {
-      audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.4f)
-    }
   }
 }

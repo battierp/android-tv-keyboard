@@ -1,6 +1,5 @@
 package com.example.keyboard
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -104,16 +103,16 @@ fun KeyboardOverlayUi(
         )
       )
       .border(width = 1.dp, color = Color(0x2EFFFFFF))
-      .padding(horizontal = 16.dp, vertical = 10.dp),
+      .padding(horizontal = 16.dp, vertical = 8.dp),
   ) {
     Column(
       modifier = Modifier
         .fillMaxWidth()
         .widthIn(max = 980.dp)
         .align(Alignment.Center),
-      verticalArrangement = Arrangement.spacedBy(7.dp),
+      verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-      // Top Suggestion + Quick Utility Strip
+      // Top Suggestion + Quick Utility Strip (34.dp height = 80% of 42.dp)
       SuggestionAndUtilityBar(
         uiState = uiState,
         settings = settings,
@@ -129,11 +128,11 @@ fun KeyboardOverlayUi(
         val density = LocalDensity.current
         val gridWidthPx = with(density) { maxWidth.toPx() }
         val keyHeightPx = with(density) { keyHeight.toPx() }
-        val rowGapPx = with(density) { 6.dp.toPx() }
+        val rowGapPx = with(density) { 5.dp.toPx() }
 
         Column(
           modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(6.dp),
+          verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
           TvKeyboardLayout.rows.forEachIndexed { rowIdx, rowKeys ->
             Row(
@@ -148,6 +147,7 @@ fun KeyboardOverlayUi(
 
                 KeyboardKeycap(
                   keySpec = keySpec,
+                  rowIdx = rowIdx,
                   shiftState = uiState.shiftState,
                   imeActionLabel = uiState.imeActionLabel,
                   isFocused = isFocused,
@@ -195,13 +195,13 @@ fun KeyboardOverlayUi(
                   weightBefore += anchorRowKeys[i].weight
                 }
                 val centerFrac = (weightBefore + anchorRowKeys[popup.anchorCol].weight / 2f) / totalWeight
-                val popupEstWidthPx = with(density) { (popup.options.size * 56 + 20).dp.toPx() }
+                val popupEstWidthPx = with(density) { (popup.options.size * 50 + 18).dp.toPx() }
                 val rawX = (centerFrac * gridWidthPx - popupEstWidthPx / 2f)
                   .coerceIn(0f, (gridWidthPx - popupEstWidthPx).coerceAtLeast(0f))
                 val rowTopPx = popup.anchorRow * (keyHeightPx + rowGapPx)
-                val popupHeightPx = with(density) { 58.dp.toPx() }
-                val rawY = (rowTopPx - popupHeightPx - with(density) { 6.dp.toPx() })
-                  .coerceAtLeast(with(density) { (-56).dp.toPx() })
+                val popupHeightPx = with(density) { 48.dp.toPx() }
+                val rawY = (rowTopPx - popupHeightPx - with(density) { 5.dp.toPx() })
+                  .coerceAtLeast(with(density) { (-48).dp.toPx() })
                 IntOffset(rawX.roundToInt(), rawY.roundToInt())
               }
             },
@@ -241,13 +241,13 @@ private fun SuggestionAndUtilityBar(
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .height(42.dp),
+      .height(34.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     if (uiState.shortcutBannerMessage != null) {
       Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = accentColor.copy(alpha = 0.20f),
         border = androidx.compose.foundation.BorderStroke(1.dp, accentColor),
       ) {
@@ -255,15 +255,15 @@ private fun SuggestionAndUtilityBar(
           text = uiState.shortcutBannerMessage,
           color = accentColor,
           fontFamily = JetBrainsMonoFontFamily,
-          fontSize = 12.sp,
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+          fontSize = 11.sp,
+          modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
       }
     }
 
     Row(
       modifier = Modifier.weight(1f),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       if (settings.showSuggestions) {
@@ -272,9 +272,9 @@ private fun SuggestionAndUtilityBar(
           val isPrimary = index == 0 && uiState.composingWord.isNotEmpty()
           Box(
             modifier = Modifier
-              .weight(1f, fill = false)
-              .height(36.dp)
-              .clip(RoundedCornerShape(18.dp))
+              .weight(1f)
+              .height(29.dp)
+              .clip(RoundedCornerShape(15.dp))
               .background(
                 when {
                   focused -> focusedBg
@@ -289,10 +289,10 @@ private fun SuggestionAndUtilityBar(
                   isPrimary -> accentColor.copy(alpha = 0.45f)
                   else -> KeyBorderSubtle
                 },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(15.dp),
               )
               .clickable { onSuggestionClick(index) }
-              .padding(horizontal = 12.dp)
+              .padding(horizontal = 10.dp)
               .testTag("suggestion_chip_$index"),
             contentAlignment = Alignment.Center,
           ) {
@@ -301,7 +301,7 @@ private fun SuggestionAndUtilityBar(
               color = if (focused || isPrimary) TextPrimary else TextSecondary,
               fontFamily = PlusJakartaSansFontFamily,
               fontWeight = if (isPrimary || focused) FontWeight.SemiBold else FontWeight.Medium,
-              fontSize = 14.sp,
+              fontSize = 13.sp,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -320,36 +320,41 @@ private fun SuggestionAndUtilityBar(
     val switchIdx = suggestions.size
     val settingsIdx = suggestions.size + 1
 
-    UtilityIconButton(
-      focused = isSuggestionZone && uiState.focusedSuggestionIndex == switchIdx,
-      accentColor = accentColor,
-      focusedBg = focusedBg,
-      contentDescription = stringResource(R.string.cd_switch_keyboard),
-      onClick = onSwitchImeClick,
-      modifier = Modifier.testTag("ime_switch_button"),
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(
-        imageVector = Icons.Rounded.Keyboard,
-        contentDescription = null,
-        tint = if (isSuggestionZone && uiState.focusedSuggestionIndex == switchIdx) accentColor else TextSecondary,
-        modifier = Modifier.size(18.dp),
-      )
-    }
+      UtilityIconButton(
+        focused = isSuggestionZone && uiState.focusedSuggestionIndex == switchIdx,
+        accentColor = accentColor,
+        focusedBg = focusedBg,
+        contentDescription = stringResource(R.string.cd_switch_keyboard),
+        onClick = onSwitchImeClick,
+        modifier = Modifier.testTag("ime_switch_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Keyboard,
+          contentDescription = null,
+          tint = if (isSuggestionZone && uiState.focusedSuggestionIndex == switchIdx) accentColor else TextSecondary,
+          modifier = Modifier.size(16.dp),
+        )
+      }
 
-    UtilityIconButton(
-      focused = isSuggestionZone && uiState.focusedSuggestionIndex == settingsIdx,
-      accentColor = accentColor,
-      focusedBg = focusedBg,
-      contentDescription = stringResource(R.string.cd_open_settings),
-      onClick = onSettingsClick,
-      modifier = Modifier.testTag("ime_settings_button"),
-    ) {
-      Icon(
-        imageVector = Icons.Rounded.Tune,
-        contentDescription = null,
-        tint = if (isSuggestionZone && uiState.focusedSuggestionIndex == settingsIdx) accentColor else TextSecondary,
-        modifier = Modifier.size(18.dp),
-      )
+      UtilityIconButton(
+        focused = isSuggestionZone && uiState.focusedSuggestionIndex == settingsIdx,
+        accentColor = accentColor,
+        focusedBg = focusedBg,
+        contentDescription = stringResource(R.string.cd_open_settings),
+        onClick = onSettingsClick,
+        modifier = Modifier.testTag("ime_settings_button"),
+      ) {
+        Icon(
+          imageVector = Icons.Rounded.Tune,
+          contentDescription = null,
+          tint = if (isSuggestionZone && uiState.focusedSuggestionIndex == settingsIdx) accentColor else TextSecondary,
+          modifier = Modifier.size(16.dp),
+        )
+      }
     }
   }
 }
@@ -366,7 +371,7 @@ private fun UtilityIconButton(
 ) {
   Box(
     modifier = modifier
-      .size(38.dp)
+      .size(30.dp)
       .clip(CircleShape)
       .background(if (focused) focusedBg else KeySpecialSurface)
       .border(
@@ -385,6 +390,7 @@ private fun UtilityIconButton(
 @Composable
 private fun KeyboardKeycap(
   keySpec: KeySpec,
+  rowIdx: Int,
   shiftState: ShiftState,
   imeActionLabel: ImeActionLabel,
   isFocused: Boolean,
@@ -421,7 +427,8 @@ private fun KeyboardKeycap(
     else -> KeyBorderSubtle
   }
 
-  val shape = RoundedCornerShape(10.dp)
+  val shape = RoundedCornerShape(9.dp)
+  val isTopNumberRow = rowIdx == 0
 
   Box(
     modifier = modifier
@@ -433,7 +440,7 @@ private fun KeyboardKeycap(
       .then(
         if (isFocused) {
           Modifier.shadow(
-            elevation = 10.dp,
+            elevation = 8.dp,
             shape = shape,
             ambientColor = accentColor,
             spotColor = accentColor,
@@ -450,26 +457,31 @@ private fun KeyboardKeycap(
         shape = shape,
       ),
   ) {
-    // Top-right secondary symbol hint (e.g., ! on 1, @ on 2, , on .)
+    // Secondary symbol preview: 50% bigger (15.sp) on the top number row
     if (keySpec.secondaryHint != null) {
       Text(
         text = keySpec.secondaryHint,
-        color = if (isFocused) accentColor else TextMuted,
+        color = if (isFocused) accentColor else TextSecondary,
         fontFamily = JetBrainsMonoFontFamily,
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Medium,
+        fontSize = if (isTopNumberRow) 15.sp else 11.sp,
+        fontWeight = FontWeight.SemiBold,
         modifier = Modifier
           .align(Alignment.TopEnd)
-          .padding(top = 3.dp, end = 6.dp),
+          .padding(top = if (isTopNumberRow) 1.dp else 2.dp, end = 6.dp),
       )
     }
 
-    // Center key content
+    // Center / Bottom-Start key content
+    val hasTopNumberPreview = isTopNumberRow && keySpec.secondaryHint != null
     Box(
       modifier = Modifier
         .matchParentSize()
-        .padding(horizontal = 4.dp),
-      contentAlignment = Alignment.Center,
+        .padding(
+          start = if (hasTopNumberPreview) 8.dp else 4.dp,
+          end = 4.dp,
+          bottom = if (hasTopNumberPreview) 2.dp else 0.dp,
+        ),
+      contentAlignment = if (hasTopNumberPreview) Alignment.BottomStart else Alignment.Center,
     ) {
       when (val action = keySpec.action) {
         is KeyAction.Character -> {
@@ -482,7 +494,7 @@ private fun KeyboardKeycap(
             color = TextPrimary,
             fontFamily = SpaceGroteskFontFamily,
             fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
-            fontSize = 20.sp,
+            fontSize = if (hasTopNumberPreview) 16.sp else 17.sp,
             maxLines = 1,
           )
         }
@@ -496,13 +508,13 @@ private fun KeyboardKeycap(
               },
               contentDescription = stringResource(R.string.cd_shift_key),
               tint = if (isShiftActive || isFocused) accentColor else TextPrimary,
-              modifier = Modifier.size(20.dp),
+              modifier = Modifier.size(18.dp),
             )
             if (shiftState != ShiftState.OFF) {
-              Spacer(modifier = Modifier.height(2.dp))
+              Spacer(modifier = Modifier.height(1.dp))
               Box(
                 modifier = Modifier
-                  .size(width = 12.dp, height = 2.5.dp)
+                  .size(width = 10.dp, height = 2.dp)
                   .clip(CircleShape)
                   .background(accentColor),
               )
@@ -514,7 +526,7 @@ private fun KeyboardKeycap(
             imageVector = Icons.AutoMirrored.Rounded.Backspace,
             contentDescription = stringResource(R.string.cd_backspace_key),
             tint = if (isFocused) accentColor else TextPrimary,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(18.dp),
           )
         }
         KeyAction.CursorLeft -> {
@@ -522,7 +534,7 @@ private fun KeyboardKeycap(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
             contentDescription = stringResource(R.string.cd_cursor_left),
             tint = if (isFocused) accentColor else TextPrimary,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(20.dp),
           )
         }
         KeyAction.CursorRight -> {
@@ -530,7 +542,7 @@ private fun KeyboardKeycap(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = stringResource(R.string.cd_cursor_right),
             tint = if (isFocused) accentColor else TextPrimary,
-            modifier = Modifier.size(24.dp),
+            modifier = Modifier.size(20.dp),
           )
         }
         KeyAction.Space -> {
@@ -540,8 +552,8 @@ private fun KeyboardKeycap(
           ) {
             Box(
               modifier = Modifier
-                .width(52.dp)
-                .height(3.dp)
+                .width(44.dp)
+                .height(2.5.dp)
                 .clip(CircleShape)
                 .background(if (isFocused) accentColor else TextMuted.copy(alpha = 0.6f)),
             )
@@ -549,7 +561,7 @@ private fun KeyboardKeycap(
               text = "SPACE",
               color = if (isFocused) TextPrimary else TextSecondary,
               fontFamily = JetBrainsMonoFontFamily,
-              fontSize = 11.sp,
+              fontSize = 10.sp,
               fontWeight = FontWeight.Medium,
             )
           }
@@ -564,20 +576,20 @@ private fun KeyboardKeycap(
           }
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
           ) {
             Icon(
               imageVector = icon,
               contentDescription = imeActionLabel.label,
               tint = if (isFocused) TextPrimary else accentColor,
-              modifier = Modifier.size(18.dp),
+              modifier = Modifier.size(16.dp),
             )
             Text(
               text = imeActionLabel.label,
               color = TextPrimary,
               fontFamily = SpaceGroteskFontFamily,
               fontWeight = FontWeight.SemiBold,
-              fontSize = 14.sp,
+              fontSize = 13.sp,
               maxLines = 1,
             )
           }
@@ -595,28 +607,28 @@ private fun MiniPopupOverlay(
   onSelect: (Int) -> Unit,
 ) {
   Surface(
-    shape = RoundedCornerShape(14.dp),
+    shape = RoundedCornerShape(12.dp),
     color = Color(0xF5151D2B),
-    shadowElevation = 14.dp,
+    shadowElevation = 12.dp,
     border = androidx.compose.foundation.BorderStroke(1.5.dp, accentColor),
     modifier = Modifier.testTag("mini_popup_overlay"),
   ) {
     Row(
-      modifier = Modifier.padding(6.dp),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      modifier = Modifier.padding(5.dp),
+      horizontalArrangement = Arrangement.spacedBy(5.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       popup.options.forEachIndexed { idx, symbol ->
         val selected = idx == popup.selectedIndex
         Box(
           modifier = Modifier
-            .size(46.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .size(38.dp)
+            .clip(RoundedCornerShape(8.dp))
             .background(if (selected) focusedBg else KeyDefaultSurface)
             .border(
               width = if (selected) 2.dp else 1.dp,
               color = if (selected) accentColor else KeyBorderSubtle,
-              shape = RoundedCornerShape(9.dp),
+              shape = RoundedCornerShape(8.dp),
             )
             .clickable { onSelect(idx) }
             .testTag("mini_popup_option_$idx"),
@@ -627,7 +639,7 @@ private fun MiniPopupOverlay(
             color = if (selected) TextPrimary else TextSecondary,
             fontFamily = SpaceGroteskFontFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
+            fontSize = 17.sp,
           )
         }
       }
@@ -640,7 +652,7 @@ private fun ShortcutLegendStrip(accentColor: Color) {
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .padding(top = 2.dp, start = 4.dp, end = 4.dp),
+      .padding(top = 1.dp, start = 4.dp, end = 4.dp),
     horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically,
   ) {
@@ -648,7 +660,7 @@ private fun ShortcutLegendStrip(accentColor: Color) {
       text = "HOLD 1–0: ! @ # $ % ^ & * ( )",
       color = TextMuted,
       fontFamily = JetBrainsMonoFontFamily,
-      fontSize = 10.sp,
+      fontSize = 9.sp,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
@@ -656,7 +668,7 @@ private fun ShortcutLegendStrip(accentColor: Color) {
       text = "HOLD ⌫ / REW: DEL WORD  •  HOLD SPACE / FF: QUICK",
       color = accentColor.copy(alpha = 0.78f),
       fontFamily = JetBrainsMonoFontFamily,
-      fontSize = 10.sp,
+      fontSize = 9.sp,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )

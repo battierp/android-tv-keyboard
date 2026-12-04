@@ -1,6 +1,5 @@
 package com.example.ui.companion
 
-import android.view.KeyEvent as AndroidKeyEvent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
@@ -41,8 +39,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -51,24 +47,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.KeyboardSettings
-import com.example.keyboard.KeyboardController
-import com.example.keyboard.KeyboardOverlayUi
-import com.example.keyboard.KeyboardUiState
 import com.example.ui.theme.CyanElectric
-import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.ObsidianCardBorder
 import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.ObsidianElevated
@@ -80,17 +65,14 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @Composable
-fun SetupAndPlaygroundScreen(
+fun SetupAndTestScreen(
   statusState: CompanionStatusUiState,
-  keyboardUiState: KeyboardUiState,
   settings: KeyboardSettings,
-  playgroundController: KeyboardController,
   onEnableKeyboardClick: () -> Unit,
   onSelectKeyboardClick: () -> Unit,
   onRefreshStatusClick: () -> Unit,
-  onToggleDpadCapture: (Boolean) -> Unit,
-  onClearPlayground: () -> Unit,
   onSystemTestTextChange: (String) -> Unit,
+  onClearTestText: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val scrollState = rememberScrollState()
@@ -103,85 +85,7 @@ fun SetupAndPlaygroundScreen(
         Brush.verticalGradient(
           colors = listOf(ObsidianDeep, Color(0xFF0E1522), ObsidianDeep)
         )
-      )
-      .onPreviewKeyEvent { keyEvent ->
-        if (!statusState.dpadCaptureActive) return@onPreviewKeyEvent false
-        val native = keyEvent.nativeKeyEvent
-        when (keyEvent.type) {
-          KeyEventType.KeyDown -> {
-            when (native.keyCode) {
-              AndroidKeyEvent.KEYCODE_DPAD_UP -> {
-                playgroundController.moveFocusUp()
-                true
-              }
-              AndroidKeyEvent.KEYCODE_DPAD_DOWN -> {
-                playgroundController.moveFocusDown()
-                true
-              }
-              AndroidKeyEvent.KEYCODE_DPAD_LEFT -> {
-                playgroundController.moveFocusLeft()
-                true
-              }
-              AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
-                playgroundController.moveFocusRight()
-                true
-              }
-              AndroidKeyEvent.KEYCODE_DPAD_CENTER,
-              AndroidKeyEvent.KEYCODE_ENTER,
-              AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                if (native.repeatCount == 0) playgroundController.onFocusedPressDown()
-                true
-              }
-              AndroidKeyEvent.KEYCODE_MEDIA_REWIND -> {
-                if (native.repeatCount == 0) {
-                  playgroundController.handleRemoteShortcut(KeyboardController.RemoteShortcut.DELETE_WORD)
-                }
-                true
-              }
-              AndroidKeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                if (native.repeatCount == 0) {
-                  playgroundController.handleRemoteShortcut(KeyboardController.RemoteShortcut.QUICK_SPACE)
-                }
-                true
-              }
-              AndroidKeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
-                if (native.repeatCount == 0) {
-                  playgroundController.handleRemoteShortcut(KeyboardController.RemoteShortcut.TOGGLE_CASE)
-                }
-                true
-              }
-              AndroidKeyEvent.KEYCODE_BACK,
-              AndroidKeyEvent.KEYCODE_ESCAPE -> {
-                if (native.repeatCount == 0) {
-                  if (!playgroundController.dismissMiniPopup()) {
-                    onToggleDpadCapture(false)
-                  }
-                }
-                true
-              }
-              else -> false
-            }
-          }
-          KeyEventType.KeyUp -> {
-            when (native.keyCode) {
-              AndroidKeyEvent.KEYCODE_DPAD_CENTER,
-              AndroidKeyEvent.KEYCODE_ENTER,
-              AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
-                playgroundController.onFocusedPressUp()
-                true
-              }
-              AndroidKeyEvent.KEYCODE_DPAD_UP,
-              AndroidKeyEvent.KEYCODE_DPAD_DOWN,
-              AndroidKeyEvent.KEYCODE_DPAD_LEFT,
-              AndroidKeyEvent.KEYCODE_DPAD_RIGHT,
-              AndroidKeyEvent.KEYCODE_BACK,
-              AndroidKeyEvent.KEYCODE_ESCAPE -> true
-              else -> false
-            }
-          }
-          else -> false
-        }
-      },
+      ),
   ) {
     Column(
       modifier = Modifier
@@ -392,18 +296,15 @@ fun SetupAndPlaygroundScreen(
         }
       }
 
-      // Live D-Pad Keyboard Playground Card
+      // Real System Keyboard Test Card (no fake embedded preview)
       Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
-        border = BorderStroke(
-          width = if (statusState.dpadCaptureActive) 2.dp else 1.dp,
-          color = if (statusState.dpadCaptureActive) accentColor else ObsidianCardBorder,
-        ),
+        border = BorderStroke(1.dp, ObsidianCardBorder),
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(
-          modifier = Modifier.padding(18.dp),
+          modifier = Modifier.padding(20.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Row(
@@ -413,49 +314,23 @@ fun SetupAndPlaygroundScreen(
           ) {
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = stringResource(R.string.playground_title),
+                text = stringResource(R.string.test_card_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = TextPrimary,
               )
+              Spacer(modifier = Modifier.height(4.dp))
               Text(
-                text = stringResource(R.string.playground_hint),
+                text = stringResource(R.string.test_card_desc),
                 style = MaterialTheme.typography.bodyMedium,
                 color = TextSecondary,
               )
             }
-
-            Row(
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.Gamepad,
-                  contentDescription = null,
-                  tint = if (statusState.dpadCaptureActive) accentColor else TextSecondary,
-                  modifier = Modifier.size(18.dp),
-                )
-                Text(
-                  text = "D-Pad Capture",
-                  style = MaterialTheme.typography.labelLarge,
-                  color = if (statusState.dpadCaptureActive) accentColor else TextSecondary,
-                )
-                Switch(
-                  checked = statusState.dpadCaptureActive,
-                  onCheckedChange = onToggleDpadCapture,
-                  colors = SwitchDefaults.colors(checkedTrackColor = accentColor),
-                  modifier = Modifier.testTag("dpad_capture_switch"),
-                )
-              }
-
+            if (statusState.systemTestText.isNotEmpty()) {
               OutlinedButton(
-                onClick = onClearPlayground,
+                onClick = onClearTestText,
                 modifier = Modifier
                   .minimumInteractiveComponentSize()
-                  .testTag("clear_playground_button"),
+                  .testTag("clear_test_field_button"),
               ) {
                 Icon(
                   imageVector = Icons.Rounded.DeleteSweep,
@@ -468,61 +343,6 @@ fun SetupAndPlaygroundScreen(
             }
           }
 
-          // Playground Display Box with live caret indicator
-          val textVal = statusState.playgroundValue
-          val caretPos = textVal.selection.start.coerceIn(0, textVal.text.length)
-          Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = ObsidianDeep,
-            border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
-            modifier = Modifier
-              .fillMaxWidth()
-              .testTag("playground_output_box"),
-          ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-              Text(
-                text = buildAnnotatedString {
-                  if (textVal.text.isEmpty()) {
-                    withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.Bold)) {
-                      append("|")
-                    }
-                    withStyle(SpanStyle(color = TextMuted)) {
-                      append(" Start typing or hold 1–0 to test ! @ # $ % ^ & * ( )")
-                    }
-                  } else {
-                    append(textVal.text.substring(0, caretPos))
-                    withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.Bold)) {
-                      append("|")
-                    }
-                    append(textVal.text.substring(caretPos))
-                  }
-                },
-                style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary,
-              )
-              if (statusState.playgroundSubmittedText != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                  text = "Submitted Search: \"${statusState.playgroundSubmittedText}\"",
-                  fontFamily = JetBrainsMonoFontFamily,
-                  color = StatusSuccess,
-                  style = MaterialTheme.typography.labelSmall,
-                )
-              }
-            }
-          }
-
-          // Embedded Live Keyboard UI
-          KeyboardOverlayUi(
-            uiState = keyboardUiState,
-            settings = settings,
-            controller = playgroundController,
-            modifier = Modifier
-              .clip(RoundedCornerShape(14.dp))
-              .testTag("playground_keyboard_overlay"),
-          )
-
-          // Native Android TextField for testing the real system IME once enabled
           OutlinedTextField(
             value = statusState.systemTestText,
             onValueChange = onSystemTestTextChange,

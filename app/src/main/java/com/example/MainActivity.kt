@@ -21,7 +21,6 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +37,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.companion.CompanionViewModel
 import com.example.ui.companion.SettingsScreen
-import com.example.ui.companion.SetupAndPlaygroundScreen
+import com.example.ui.companion.SetupAndTestScreen
 import com.example.ui.theme.LuminaKeysTheme
 import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.ObsidianSurface
@@ -78,18 +77,9 @@ fun LuminaCompanionApp(
 
   val statusState by viewModel.statusState.collectAsStateWithLifecycle()
   val settings by viewModel.settings.collectAsStateWithLifecycle()
-  val keyboardUiState by viewModel.playgroundController.uiState.collectAsStateWithLifecycle()
-
-  LaunchedEffect(navController) {
-    viewModel.bindNavigationCallbacks {
-      navController.navigate(MainActivity.ROUTE_SETTINGS) {
-        launchSingleTop = true
-      }
-    }
-  }
 
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-    viewModel.refreshSystemImeStatus()
+    viewModel.onAppResumed(context)
   }
 
   val navItems = listOf(
@@ -184,24 +174,22 @@ fun LuminaCompanionApp(
           modifier = Modifier.weight(1f),
         ) {
           composable(MainActivity.ROUTE_SETUP_PLAYGROUND) {
-            SetupAndPlaygroundScreen(
+            SetupAndTestScreen(
               statusState = statusState,
-              keyboardUiState = keyboardUiState,
               settings = settings,
-              playgroundController = viewModel.playgroundController,
               onEnableKeyboardClick = { viewModel.openSystemKeyboardSettings(context) },
               onSelectKeyboardClick = { viewModel.showSystemKeyboardPicker() },
               onRefreshStatusClick = { viewModel.refreshSystemImeStatus() },
-              onToggleDpadCapture = { viewModel.setDpadCaptureActive(it) },
-              onClearPlayground = { viewModel.clearPlayground() },
               onSystemTestTextChange = { viewModel.updateSystemTestText(it) },
+              onClearTestText = { viewModel.clearSystemTestText() },
             )
           }
           composable(MainActivity.ROUTE_SETTINGS) {
             SettingsScreen(
               settings = settings,
-              previewUiState = keyboardUiState,
-              previewController = viewModel.playgroundController,
+              repoInput = statusState.repoInput,
+              updateCheckResult = statusState.updateCheckResult,
+              updateInstallState = statusState.updateInstallState,
               onFocusAccentSelected = { viewModel.setFocusAccent(it) },
               onOverlayOpacitySelected = { viewModel.setOverlayOpacity(it) },
               onKeyDensitySelected = { viewModel.setKeyDensity(it) },
@@ -209,6 +197,12 @@ fun LuminaCompanionApp(
               onEnableQuickShortcutsChanged = { viewModel.setEnableQuickShortcuts(it) },
               onShowShortcutLegendChanged = { viewModel.setShowShortcutLegend(it) },
               onKeyClickSoundChanged = { viewModel.setKeyClickSound(it) },
+              onRepoInputChanged = { viewModel.updateRepoInput(it) },
+              onCheckForUpdatesClick = { viewModel.checkForUpdates() },
+              onDownloadAndInstallClick = { apkUrl -> viewModel.downloadAndInstallUpdate(context, apkUrl) },
+              onGrantInstallPermissionClick = { viewModel.openInstallUnknownAppsSettings(context) },
+              onRetryInstallClick = { viewModel.retryPendingInstall(context) },
+              onOpenUpdateBrowserClick = { url -> viewModel.openUpdateUrl(context, url) },
             )
           }
         }

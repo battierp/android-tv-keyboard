@@ -24,6 +24,7 @@ class KeyboardPreferencesRepository(private val context: Context) {
     val ENABLE_QUICK_SHORTCUTS = booleanPreferencesKey("enable_quick_shortcuts")
     val SHOW_SHORTCUT_LEGEND = booleanPreferencesKey("show_shortcut_legend")
     val KEY_CLICK_SOUND = booleanPreferencesKey("key_click_sound")
+    val GITHUB_REPO = stringPreferencesKey("github_repo")
   }
 
   val settingsFlow: Flow<KeyboardSettings> = context.keyboardDataStore.data.map { prefs ->
@@ -35,6 +36,7 @@ class KeyboardPreferencesRepository(private val context: Context) {
       enableQuickShortcuts = prefs[Keys.ENABLE_QUICK_SHORTCUTS] ?: true,
       showShortcutLegend = prefs[Keys.SHOW_SHORTCUT_LEGEND] ?: true,
       keyClickSound = prefs[Keys.KEY_CLICK_SOUND] ?: true,
+      githubRepo = prefs[Keys.GITHUB_REPO].orEmpty(),
     )
   }
 
@@ -64,6 +66,10 @@ class KeyboardPreferencesRepository(private val context: Context) {
 
   suspend fun setKeyClickSound(enabled: Boolean) {
     context.keyboardDataStore.edit { it[Keys.KEY_CLICK_SOUND] = enabled }
+  }
+
+  suspend fun setGithubRepo(repo: String) {
+    context.keyboardDataStore.edit { it[Keys.GITHUB_REPO] = repo.trim() }
   }
 
   private inline fun <reified T : Enum<T>> enumValueOfOrDefault(value: String?, default: T): T {

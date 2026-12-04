@@ -20,9 +20,9 @@ enum class OverlayOpacity(val label: String, val alpha: Float) {
 }
 
 enum class KeyDensity(val label: String, val keyHeightDp: Int) {
-  COMPACT("Compact", 48),
-  STANDARD("Standard", 54),
-  LARGE("10-Foot Large", 62),
+  COMPACT("Compact", 38),
+  STANDARD("Standard", 43),
+  LARGE("10-Foot Large", 50),
 }
 
 data class KeyboardSettings(
@@ -33,4 +33,5 @@ data class KeyboardSettings(
   val enableQuickShortcuts: Boolean = true,
   val showShortcutLegend: Boolean = true,
   val keyClickSound: Boolean = true,
+  val githubRepo: String = "",
 )
