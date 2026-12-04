@@ -1,5 +1,6 @@
 package com.example.keyboard
 
+import com.example.data.KeyboardSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -20,6 +21,7 @@ class KeyboardControllerTest {
     var cursor: Int = 0
     var actionPerformed: Boolean = false
     var voiceInvocations: Int = 0
+    var settingsOpened: Int = 0
 
     override fun getTextBeforeCursor(length: Int): String {
       val start = (cursor - length).coerceAtLeast(0)
@@ -57,8 +59,9 @@ class KeyboardControllerTest {
     }
 
     override fun dismissKeyboard() = Unit
-    override fun switchSystemKeyboard() = Unit
-    override fun openCompanionSettings() = Unit
+    override fun openCompanionSettings() {
+      settingsOpened++
+    }
     override fun startOrStopVoiceInput() {
       voiceInvocations++
     }
@@ -66,7 +69,7 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `layout matches exact 5-row specification with SYM key and no dot or slash popups`() {
+  fun `layout matches exact 5-row specification with SYM, Mic, and Settings on bottom row`() {
     val rows = TvKeyboardLayout.rows
     assertEquals(5, rows.size)
     assertEquals(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), rows[0].map { it.primaryLabel })
@@ -86,13 +89,15 @@ class KeyboardControllerTest {
     assertNull(rows[2][9].secondaryHint)
     assertNull(rows[3][8].secondaryHint)
 
-    // Row 4: SYM, Cursor Left, Space, Cursor Right, Primary Action
-    assertEquals(5, rows[4].size)
+    // Row 4: SYM, Mic, Settings, Cursor Left, Space, Cursor Right, Primary Action
+    assertEquals(7, rows[4].size)
     assertTrue(rows[4][0].action is KeyAction.SymbolPicker)
-    assertEquals(KeyAction.CursorLeft, rows[4][1].action)
-    assertEquals(KeyAction.Space, rows[4][2].action)
-    assertEquals(KeyAction.CursorRight, rows[4][3].action)
-    assertEquals(KeyAction.PrimaryAction, rows[4][4].action)
+    assertEquals(KeyAction.VoiceInput, rows[4][1].action)
+    assertEquals(KeyAction.OpenSettings, rows[4][2].action)
+    assertEquals(KeyAction.CursorLeft, rows[4][3].action)
+    assertEquals(KeyAction.Space, rows[4][4].action)
+    assertEquals(KeyAction.CursorRight, rows[4][5].action)
+    assertEquals(KeyAction.PrimaryAction, rows[4][6].action)
   }
 
   @Test
@@ -173,8 +178,8 @@ class KeyboardControllerTest {
     assertEquals("ac", target.buffer.toString())
     assertEquals(2, target.cursor)
 
-    // Cursor left once (row 4, col 1) -> between 'a' and 'c'
-    controller.onKeyPressDown(4, 1); controller.onKeyPressUp(4, 1)
+    // Cursor left once (row 4, col 3) -> between 'a' and 'c'
+    controller.onKeyPressDown(4, 3); controller.onKeyPressUp(4, 3)
     assertEquals(1, target.cursor)
 
     // Type 'b' -> "abc"
@@ -182,8 +187,8 @@ class KeyboardControllerTest {
     assertEquals("abc", target.buffer.toString())
     assertEquals(2, target.cursor)
 
-    // Cursor right (row 4, col 3) -> end
-    controller.onKeyPressDown(4, 3); controller.onKeyPressUp(4, 3)
+    // Cursor right (row 4, col 5) -> end
+    controller.onKeyPressDown(4, 5); controller.onKeyPressUp(4, 5)
     assertEquals(3, target.cursor)
   }
 
@@ -231,22 +236,27 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `top bar voice button triggers voice input and commits speech`() = runTest {
+  fun `bottom row voice and settings keys work and top focus wraps when suggestions are disabled`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
     val target = FakeTextTarget()
     controller.attachTarget(target)
 
-    val suggestionCount = controller.uiState.value.suggestions.size
-    controller.focusKeyAt(0, 9)
-    controller.moveFocusUp()
-    assertEquals(FocusZone.SUGGESTIONS, controller.uiState.value.focusZone)
-
-    // Voice button is right after suggestions (index == suggestionCount)
-    controller.onVoiceInputClicked()
+    // Voice key at row 4, col 1
+    controller.onKeyPressDown(4, 1); controller.onKeyPressUp(4, 1)
     assertEquals(1, target.voiceInvocations)
-
     controller.commitVoiceResult("hello world")
     assertEquals("hello world", target.buffer.toString())
+
+    // Settings key at row 4, col 2
+    controller.onKeyPressDown(4, 2); controller.onKeyPressUp(4, 2)
+    assertEquals(1, target.settingsOpened)
+
+    // Disable suggestions -> Move Up from row 0 wraps directly to row 4 (no empty top bar)
+    controller.settings = KeyboardSettings(showSuggestions = false)
+    controller.focusKeyAt(0, 0)
+    controller.moveFocusUp()
+    assertEquals(FocusZone.KEYS, controller.uiState.value.focusZone)
+    assertEquals(4, controller.uiState.value.focusedRow)
   }
 }

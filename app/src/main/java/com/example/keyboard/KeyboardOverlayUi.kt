@@ -38,13 +38,11 @@ import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardCapslock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,17 +113,17 @@ fun KeyboardOverlayUi(
         .align(Alignment.Center),
       verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-      // Top Suggestion + Voice + Quick Utility Strip (34.dp height = 80% of 42.dp)
-      SuggestionAndUtilityBar(
-        uiState = uiState,
-        settings = settings,
-        accentColor = accentColor,
-        focusedBg = focusedBg,
-        onSuggestionClick = { controller.onSuggestionClicked(it) },
-        onVoiceClick = { controller.onVoiceInputClicked() },
-        onSwitchImeClick = { controller.onSwitchImeClicked() },
-        onSettingsClick = { controller.onSettingsClicked() },
-      )
+      // Dynamic Suggestion / Status Strip — hidden completely when suggestions are off
+      val showTopBar = settings.showSuggestions || uiState.shortcutBannerMessage != null
+      if (showTopBar) {
+        SuggestionBar(
+          uiState = uiState,
+          settings = settings,
+          accentColor = accentColor,
+          focusedBg = focusedBg,
+          onSuggestionClick = { controller.onSuggestionClicked(it) },
+        )
+      }
 
       // 5-Row Keyboard Grid with Anchored Mini-Popup Overlay
       BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -154,6 +152,7 @@ fun KeyboardOverlayUi(
                   rowIdx = rowIdx,
                   shiftState = uiState.shiftState,
                   imeActionLabel = uiState.imeActionLabel,
+                  isVoiceListening = uiState.isVoiceListening,
                   isFocused = isFocused,
                   isPressed = isPressed,
                   accentColor = accentColor,
@@ -232,15 +231,12 @@ fun KeyboardOverlayUi(
 }
 
 @Composable
-private fun SuggestionAndUtilityBar(
+private fun SuggestionBar(
   uiState: KeyboardUiState,
   settings: KeyboardSettings,
   accentColor: Color,
   focusedBg: Color,
   onSuggestionClick: (Int) -> Unit,
-  onVoiceClick: () -> Unit,
-  onSwitchImeClick: () -> Unit,
-  onSettingsClick: () -> Unit,
 ) {
   val suggestions = if (settings.showSuggestions) uiState.suggestions else emptyList()
   val isSuggestionZone = uiState.focusZone == FocusZone.SUGGESTIONS
@@ -268,12 +264,12 @@ private fun SuggestionAndUtilityBar(
       }
     }
 
-    Row(
-      modifier = Modifier.weight(1f),
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      if (settings.showSuggestions) {
+    if (settings.showSuggestions) {
+      Row(
+        modifier = Modifier.weight(1f),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
         suggestions.forEachIndexed { index, word ->
           val focused = isSuggestionZone && uiState.focusedSuggestionIndex == index
           val isPrimary = index == 0 && uiState.composingWord.isNotEmpty()
@@ -314,123 +310,8 @@ private fun SuggestionAndUtilityBar(
             )
           }
         }
-      } else {
-        Text(
-          text = "Lumina Keys TV",
-          color = TextMuted,
-          style = MaterialTheme.typography.labelSmall,
-          modifier = Modifier.padding(start = 4.dp),
-        )
       }
     }
-
-    val voiceIdx = suggestions.size
-    val switchIdx = suggestions.size + 1
-    val settingsIdx = suggestions.size + 2
-    val isVoiceFocused = isSuggestionZone && uiState.focusedSuggestionIndex == voiceIdx
-    val isVoiceActive = uiState.isVoiceListening
-
-    // Microphone voice input button between word suggestions and the 2 right-side settings buttons
-    Box(
-      modifier = Modifier
-        .size(30.dp)
-        .clip(CircleShape)
-        .background(
-          when {
-            isVoiceActive -> StatusWarning.copy(alpha = 0.28f)
-            isVoiceFocused -> focusedBg
-            else -> KeySpecialSurface
-          }
-        )
-        .border(
-          width = if (isVoiceFocused || isVoiceActive) 2.dp else 1.dp,
-          color = when {
-            isVoiceActive -> StatusWarning
-            isVoiceFocused -> accentColor
-            else -> KeyBorderSubtle
-          },
-          shape = CircleShape,
-        )
-        .clickable(onClick = onVoiceClick)
-        .testTag("ime_voice_button"),
-      contentAlignment = Alignment.Center,
-    ) {
-      Icon(
-        imageVector = if (isVoiceActive) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
-        contentDescription = stringResource(R.string.cd_voice_input),
-        tint = when {
-          isVoiceActive -> StatusWarning
-          isVoiceFocused -> accentColor
-          else -> TextPrimary
-        },
-        modifier = Modifier.size(17.dp),
-      )
-    }
-
-    Row(
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      UtilityIconButton(
-        focused = isSuggestionZone && uiState.focusedSuggestionIndex == switchIdx,
-        accentColor = accentColor,
-        focusedBg = focusedBg,
-        contentDescription = stringResource(R.string.cd_switch_keyboard),
-        onClick = onSwitchImeClick,
-        modifier = Modifier.testTag("ime_switch_button"),
-      ) {
-        Icon(
-          imageVector = Icons.Rounded.Keyboard,
-          contentDescription = null,
-          tint = if (isSuggestionZone && uiState.focusedSuggestionIndex == switchIdx) accentColor else TextSecondary,
-          modifier = Modifier.size(16.dp),
-        )
-      }
-
-      UtilityIconButton(
-        focused = isSuggestionZone && uiState.focusedSuggestionIndex == settingsIdx,
-        accentColor = accentColor,
-        focusedBg = focusedBg,
-        contentDescription = stringResource(R.string.cd_open_settings),
-        onClick = onSettingsClick,
-        modifier = Modifier.testTag("ime_settings_button"),
-      ) {
-        Icon(
-          imageVector = Icons.Rounded.Tune,
-          contentDescription = null,
-          tint = if (isSuggestionZone && uiState.focusedSuggestionIndex == settingsIdx) accentColor else TextSecondary,
-          modifier = Modifier.size(16.dp),
-        )
-      }
-    }
-  }
-}
-
-@Composable
-private fun UtilityIconButton(
-  focused: Boolean,
-  accentColor: Color,
-  focusedBg: Color,
-  contentDescription: String,
-  onClick: () -> Unit,
-  modifier: Modifier = Modifier,
-  icon: @Composable () -> Unit,
-) {
-  Box(
-    modifier = modifier
-      .size(30.dp)
-      .clip(CircleShape)
-      .background(if (focused) focusedBg else KeySpecialSurface)
-      .border(
-        width = if (focused) 2.dp else 1.dp,
-        color = if (focused) accentColor else KeyBorderSubtle,
-        shape = CircleShape,
-      )
-      .clickable(onClick = onClick)
-      .testTag("utility_$contentDescription"),
-    contentAlignment = Alignment.Center,
-  ) {
-    icon()
   }
 }
 
@@ -440,6 +321,7 @@ private fun KeyboardKeycap(
   rowIdx: Int,
   shiftState: ShiftState,
   imeActionLabel: ImeActionLabel,
+  isVoiceListening: Boolean,
   isFocused: Boolean,
   isPressed: Boolean,
   accentColor: Color,
@@ -458,8 +340,10 @@ private fun KeyboardKeycap(
 
   val isPrimaryAction = keySpec.action == KeyAction.PrimaryAction
   val isShiftActive = keySpec.action == KeyAction.CaseToggle && shiftState != ShiftState.OFF
+  val isVoiceActive = keySpec.action == KeyAction.VoiceInput && isVoiceListening
 
   val bgColor = when {
+    isVoiceActive -> StatusWarning.copy(alpha = 0.24f)
     isFocused -> focusedBg
     isPrimaryAction -> accentColor.copy(alpha = 0.24f)
     isShiftActive -> accentColor.copy(alpha = 0.20f)
@@ -468,6 +352,7 @@ private fun KeyboardKeycap(
   }
 
   val borderColor = when {
+    isVoiceActive -> StatusWarning
     isFocused -> accentColor
     isPrimaryAction -> accentColor.copy(alpha = 0.6f)
     isShiftActive -> accentColor.copy(alpha = 0.65f)
@@ -554,6 +439,26 @@ private fun KeyboardKeycap(
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
             maxLines = 1,
+          )
+        }
+        KeyAction.VoiceInput -> {
+          Icon(
+            imageVector = if (isVoiceListening) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
+            contentDescription = stringResource(R.string.cd_voice_input),
+            tint = when {
+              isVoiceListening -> StatusWarning
+              isFocused -> accentColor
+              else -> TextPrimary
+            },
+            modifier = Modifier.size(20.dp),
+          )
+        }
+        KeyAction.OpenSettings -> {
+          Icon(
+            imageVector = Icons.Rounded.Settings,
+            contentDescription = stringResource(R.string.cd_open_settings),
+            tint = if (isFocused) accentColor else TextPrimary,
+            modifier = Modifier.size(19.dp),
           )
         }
         KeyAction.CaseToggle -> {

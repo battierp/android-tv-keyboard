@@ -24,7 +24,6 @@ interface TextInputTarget {
   fun moveCursor(delta: Int)
   fun performPrimaryAction()
   fun dismissKeyboard()
-  fun switchSystemKeyboard()
   fun openCompanionSettings()
   fun startOrStopVoiceInput()
   fun playKeyClickSound()
@@ -86,7 +85,16 @@ class KeyboardController(
     } else {
       emptyList()
     }
-    _uiState.update { it.copy(suggestions = suggestions) }
+    _uiState.update {
+      it.copy(
+        suggestions = suggestions,
+        focusZone = if (!settings.showSuggestions && it.focusZone == FocusZone.SUGGESTIONS) {
+          FocusZone.KEYS
+        } else {
+          it.focusZone
+        },
+      )
+    }
   }
 
   fun moveFocusUp() {
@@ -113,7 +121,6 @@ class KeyboardController(
       return
     }
     if (state.focusedRow == 0) {
-      // Jump to suggestion/utility bar
       val count = topBarItemCount()
       if (count > 0) {
         val colX = normalizedCenterX(0, state.focusedCol)
@@ -121,6 +128,14 @@ class KeyboardController(
         val mappedIdx = (colX * (count - 1)).toInt().coerceIn(0, count - 1)
         _uiState.update {
           it.copy(focusZone = FocusZone.SUGGESTIONS, focusedSuggestionIndex = mappedIdx)
+        }
+      } else {
+        val targetRow = TvKeyboardLayout.rows.lastIndex
+        val normX = preferredNormalizedX ?: normalizedCenterX(0, state.focusedCol)
+        preferredNormalizedX = normX
+        val targetCol = closestColForNormalizedX(targetRow, normX)
+        _uiState.update {
+          it.copy(focusZone = FocusZone.KEYS, focusedRow = targetRow, focusedCol = targetCol)
         }
       }
       return
@@ -452,11 +467,6 @@ class KeyboardController(
     showShortcutMessage(message)
   }
 
-  fun onSwitchImeClicked() {
-    playClickIfEnabled()
-    target?.switchSystemKeyboard()
-  }
-
   fun onSettingsClicked() {
     playClickIfEnabled()
     target?.openCompanionSettings()
@@ -464,18 +474,15 @@ class KeyboardController(
 
   private fun activateTopBarItem(index: Int) {
     val suggestionCount = if (settings.showSuggestions) _uiState.value.suggestions.size else 0
-    when {
-      index < suggestionCount -> onSuggestionClicked(index)
-      index == suggestionCount -> onVoiceInputClicked()
-      index == suggestionCount + 1 -> onSwitchImeClicked()
-      index == suggestionCount + 2 -> onSettingsClicked()
+    if (index < suggestionCount) {
+      onSuggestionClicked(index)
     }
   }
 
   private fun triggerKeyAction(key: KeySpec, row: Int, col: Int) {
-    playClickIfEnabled()
     when (val action = key.action) {
       is KeyAction.Character -> {
+        playClickIfEnabled()
         val text = when (_uiState.value.shiftState) {
           ShiftState.OFF -> action.lower
           ShiftState.SHIFT, ShiftState.CAPS_LOCK -> action.upper
@@ -483,6 +490,7 @@ class KeyboardController(
         commitCharacter(text)
       }
       is KeyAction.SymbolPicker -> {
+        playClickIfEnabled()
         _uiState.update { state ->
           val alreadyOpenForKey = state.miniPopup?.anchorRow == row && state.miniPopup.anchorCol == col
           state.copy(
@@ -500,17 +508,24 @@ class KeyboardController(
           )
         }
       }
-      KeyAction.CaseToggle -> cycleShiftState()
+      KeyAction.VoiceInput -> onVoiceInputClicked()
+      KeyAction.OpenSettings -> onSettingsClicked()
+      KeyAction.CaseToggle -> {
+        playClickIfEnabled()
+        cycleShiftState()
+      }
       KeyAction.Backspace -> performBackspace()
       KeyAction.CursorLeft -> performCursorMove(-1)
       KeyAction.CursorRight -> performCursorMove(1)
       KeyAction.Space -> {
+        playClickIfEnabled()
         target?.finishComposingText()
         target?.commitText(" ")
         _uiState.update { it.copy(composingWord = "") }
         refreshSuggestionsFromTarget()
       }
       KeyAction.PrimaryAction -> {
+        playClickIfEnabled()
         target?.finishComposingText()
         target?.performPrimaryAction()
         _uiState.update { it.copy(composingWord = "") }
@@ -712,8 +727,7 @@ class KeyboardController(
   }
 
   private fun topBarItemCount(): Int {
-    val suggestionCount = if (settings.showSuggestions) _uiState.value.suggestions.size else 0
-    return suggestionCount + 3 // Voice Mic + Switch IME + Settings utility buttons
+    return if (settings.showSuggestions) _uiState.value.suggestions.size else 0
   }
 
   private fun normalizedCenterX(rowIdx: Int, colIdx: Int): Float {

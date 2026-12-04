@@ -22,7 +22,7 @@ enum class OverlayOpacity(val label: String, val alpha: Float) {
 enum class KeyDensity(val label: String, val keyHeightDp: Int) {
   COMPACT("Compact", 38),
   STANDARD("Standard", 43),
-  LARGE("10-Foot Large", 50),
+  LARGE("Large", 50),
 }
 
 data class KeyboardSettings(

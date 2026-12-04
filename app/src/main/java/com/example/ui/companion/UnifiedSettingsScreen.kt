@@ -654,6 +654,72 @@ fun UnifiedSettingsScreen(
         }
       }
 
+      // Switch System Keyboard Card
+      Card(
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
+        border = BorderStroke(1.dp, ObsidianCardBorder),
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Row(
+            modifier = Modifier
+              .weight(1f)
+              .padding(end = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Keyboard,
+              contentDescription = null,
+              tint = BrightGold,
+            )
+            Column {
+              Text(
+                text = "Switch Keyboard",
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary,
+              )
+              Text(
+                text = "Switch between Lumina Keys TV and other installed keyboards.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
+              )
+            }
+          }
+
+          GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
+            Button(
+              onClick = onSelectKeyboardClick,
+              colors = ButtonDefaults.buttonColors(
+                containerColor = accentColor,
+                contentColor = ObsidianDeep,
+              ),
+              modifier = focusModifier
+                .minimumInteractiveComponentSize()
+                .testTag("switch_keyboard_section_button"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Keyboard,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+              )
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(
+                text = "Switch Keyboard",
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
+          }
+        }
+      }
+
       // Automatic GitHub Releases Updater Card
       Card(
         shape = RoundedCornerShape(18.dp),

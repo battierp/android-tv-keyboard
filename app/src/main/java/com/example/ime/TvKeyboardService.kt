@@ -280,17 +280,6 @@ class TvKeyboardService : InputMethodService() {
       requestHideSelf(0)
     }
 
-    override fun switchSystemKeyboard() {
-      val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        if (!switchToNextInputMethod(false)) {
-          imm.showInputMethodPicker()
-        }
-      } else {
-        imm.showInputMethodPicker()
-      }
-    }
-
     override fun openCompanionSettings() {
       val intent = Intent(this@TvKeyboardService, MainActivity::class.java).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

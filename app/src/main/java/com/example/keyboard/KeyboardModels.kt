@@ -33,6 +33,8 @@ sealed interface KeyAction {
     val options: List<String>,
     val columns: Int = 9,
   ) : KeyAction
+  data object VoiceInput : KeyAction
+  data object OpenSettings : KeyAction
   data object CursorLeft : KeyAction
   data object Space : KeyAction
   data object CursorRight : KeyAction
@@ -128,40 +130,54 @@ object TvKeyboardLayout {
         action = KeyAction.Backspace,
       ),
     ),
-    // Row 4: Symbols, Cursor Left, Space Bar, Cursor Right, Search / Enter
+    // Row 4: Symbols, Voice Mic, Settings, Cursor Left, Space Bar, Cursor Right, Search / Enter
     listOf(
       KeySpec(
         id = "key_symbols",
         primaryLabel = "SYM",
-        weight = 1.3f,
+        weight = 1.0f,
         isSpecial = true,
         action = KeyAction.SymbolPicker(options = EXTRA_SYMBOLS, columns = 9),
       ),
       KeySpec(
+        id = "key_voice",
+        primaryLabel = "Mic",
+        weight = 1.0f,
+        isSpecial = true,
+        action = KeyAction.VoiceInput,
+      ),
+      KeySpec(
+        id = "key_settings",
+        primaryLabel = "Settings",
+        weight = 1.0f,
+        isSpecial = true,
+        action = KeyAction.OpenSettings,
+      ),
+      KeySpec(
         id = "key_cursor_left",
         primaryLabel = "◀",
-        weight = 1.2f,
+        weight = 1.0f,
         isSpecial = true,
         action = KeyAction.CursorLeft,
       ),
       KeySpec(
         id = "key_space",
         primaryLabel = "Space",
-        weight = 4.1f,
+        weight = 3.2f,
         isSpecial = false,
         action = KeyAction.Space,
       ),
       KeySpec(
         id = "key_cursor_right",
         primaryLabel = "▶",
-        weight = 1.2f,
+        weight = 1.0f,
         isSpecial = true,
         action = KeyAction.CursorRight,
       ),
       KeySpec(
         id = "key_action",
         primaryLabel = "Search",
-        weight = 2.2f,
+        weight = 1.8f,
         isSpecial = true,
         action = KeyAction.PrimaryAction,
       ),
