@@ -71,7 +71,7 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest --tests "com.example.keyboard.KeyboardControllerTest" --no-daemon
 
       - name: Build TV-compatible APK
-        run: ./gradlew :app:assembleDebug -PappVersionCode=${{ env.APP_VERSION_CODE }} -PappVersionName=${{ env.RELEASE_VERSION }} --no-daemon
+        run: ./gradlew :app:assembleDebug -PappVersionCode=${{ env.APP_VERSION_CODE }} -PappVersionName=${{ env.RELEASE_VERSION }} -PgithubRepo=${{ github.repository }} --no-daemon
 
       - name: Prepare release asset
         run: cp app/build/outputs/apk/debug/app-debug.apk "lumina-keys-tv-v${{ env.RELEASE_VERSION }}.apk"

@@ -28,7 +28,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -39,7 +38,6 @@ data class CompanionStatusUiState(
   val hasHardwareKeyboard: Boolean = false,
   val settingsFallbackNotice: Boolean = false,
   val systemTestText: String = "",
-  val repoInput: String = "",
   val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
   val updateInstallState: UpdateInstallState = UpdateInstallState.Idle,
 )
@@ -48,16 +46,9 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
 
   private val repository = KeyboardPreferencesRepository(application.applicationContext)
   private val imm = application.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-  private var hasInitializedRepoInput = false
   private var pendingApkFile: File? = null
 
   val settings: StateFlow<KeyboardSettings> = repository.settingsFlow
-    .onEach { loaded ->
-      if (!hasInitializedRepoInput && loaded.githubRepo.isNotBlank()) {
-        hasInitializedRepoInput = true
-        _statusState.update { it.copy(repoInput = loaded.githubRepo) }
-      }
-    }
     .stateIn(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(5_000),
@@ -69,6 +60,9 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
 
   init {
     refreshSystemImeStatus()
+    if (BuildConfig.GITHUB_REPO.isNotBlank()) {
+      checkForUpdates()
+    }
   }
 
   fun refreshSystemImeStatus() {
@@ -141,26 +135,28 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     _statusState.update { it.copy(systemTestText = "") }
   }
 
-  fun updateRepoInput(value: String) {
-    hasInitializedRepoInput = true
-    _statusState.update { it.copy(repoInput = value) }
-  }
-
   fun checkForUpdates() {
-    val normalized = GitHubUpdater.normalizeRepo(_statusState.value.repoInput)
+    val repo = BuildConfig.GITHUB_REPO
+    if (repo.isBlank()) {
+      _statusState.update {
+        it.copy(
+          updateCheckResult = UpdateCheckResult.Error(
+            "Install a GitHub Release APK to enable automatic repository update checks."
+          )
+        )
+      }
+      return
+    }
+
     _statusState.update {
       it.copy(
-        repoInput = normalized,
         updateCheckResult = UpdateCheckResult.Checking,
         updateInstallState = UpdateInstallState.Idle,
       )
     }
     viewModelScope.launch {
-      if (normalized.isNotBlank()) {
-        repository.setGithubRepo(normalized)
-      }
       val result = GitHubUpdater.checkLatestRelease(
-        repoInput = normalized,
+        repoInput = repo,
         currentVersionName = BuildConfig.VERSION_NAME,
       )
       _statusState.update { it.copy(updateCheckResult = result) }

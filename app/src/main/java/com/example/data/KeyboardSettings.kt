@@ -8,7 +8,7 @@ import com.example.ui.theme.PureWhiteFocus
 
 enum class FocusAccent(val label: String, val color: Color, val focusedBg: Color) {
   CYAN("Electric Cyan", CyanElectric, Color(0xFF16354D)),
-  AMBER("Amber Gold", AmberGold, Color(0xFF42300D)),
+  AMBER("Bright Gold", AmberGold, Color(0xFF42300D)),
   EMERALD("Emerald Mint", EmeraldMint, Color(0xFF11392B)),
   WHITE("Pure White", PureWhiteFocus, Color(0xFF2B3547)),
 }
@@ -33,5 +33,4 @@ data class KeyboardSettings(
   val enableQuickShortcuts: Boolean = true,
   val showShortcutLegend: Boolean = true,
   val keyClickSound: Boolean = true,
-  val githubRepo: String = "",
 )

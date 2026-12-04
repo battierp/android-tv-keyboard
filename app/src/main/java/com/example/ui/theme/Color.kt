@@ -14,6 +14,8 @@ val KeyBorderSubtle = Color(0x26FFFFFF)
 
 val CyanElectric = Color(0xFF38BDF8)
 val CyanSoft = Color(0xFF7DD3FC)
+val BrightGold = Color(0xFFFFD600)
+val BrightGoldSurface = Color(0xFF3B3006)
 val AmberGold = Color(0xFFFBBF24)
 val EmeraldMint = Color(0xFF34D399)
 val PureWhiteFocus = Color(0xFFF8FAFC)
