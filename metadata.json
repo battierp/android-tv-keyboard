@@ -1,0 +1,6 @@
+{
+  "name": "Lumina Keys",
+  "description": "D-pad QWERTY keyboard with number hold popups, word suggestions, and setup companion for Google TV and Android TV boxes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
