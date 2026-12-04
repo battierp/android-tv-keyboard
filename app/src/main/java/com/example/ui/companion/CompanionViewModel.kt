@@ -233,13 +233,6 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
-  fun openUpdateUrl(context: Context, url: String) {
-    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
-      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    }
-    runCatching { context.startActivity(intent) }
-  }
-
   private fun canInstallUnknownApps(context: Context): Boolean {
     return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       context.packageManager.canRequestPackageInstalls()

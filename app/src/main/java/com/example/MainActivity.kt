@@ -82,7 +82,6 @@ fun LuminaCompanionApp(
         onDownloadAndInstallClick = { apkUrl -> viewModel.downloadAndInstallUpdate(context, apkUrl) },
         onGrantInstallPermissionClick = { viewModel.openInstallUnknownAppsSettings(context) },
         onRetryInstallClick = { viewModel.retryPendingInstall(context) },
-        onOpenUpdateBrowserClick = { url -> viewModel.openUpdateUrl(context, url) },
       )
     }
   }

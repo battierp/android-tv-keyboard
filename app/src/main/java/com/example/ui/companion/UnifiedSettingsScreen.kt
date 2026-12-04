@@ -1,5 +1,6 @@
 package com.example.ui.companion
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -32,7 +35,6 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
@@ -58,6 +60,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,14 +69,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
@@ -118,7 +125,6 @@ fun UnifiedSettingsScreen(
   onDownloadAndInstallClick: (String) -> Unit,
   onGrantInstallPermissionClick: () -> Unit,
   onRetryInstallClick: () -> Unit,
-  onOpenUpdateBrowserClick: (String) -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val scrollState = rememberScrollState()
@@ -408,22 +414,124 @@ fun UnifiedSettingsScreen(
             }
           }
 
-          OutlinedTextField(
-            value = statusState.systemTestText,
-            onValueChange = onSystemTestTextChange,
-            label = { Text(stringResource(R.string.playground_system_field_label)) },
-            placeholder = { Text(stringResource(R.string.playground_system_field_placeholder)) },
-            singleLine = true,
-            colors = OutlinedTextFieldDefaults.colors(
-              focusedBorderColor = BrightGold,
-              unfocusedBorderColor = ObsidianCardBorder,
-              focusedLabelColor = BrightGold,
-              cursorColor = BrightGold,
-            ),
+          var isEditingTestField by remember { mutableStateOf(false) }
+          var isTestBoxFocused by remember { mutableStateOf(false) }
+          var editFieldGainedFocus by remember { mutableStateOf(false) }
+          var returnFocusToBrowseBox by remember { mutableStateOf(false) }
+          val browseBoxFocusRequester = remember { FocusRequester() }
+          val editFieldFocusRequester = remember { FocusRequester() }
+          val keyboardController = LocalSoftwareKeyboardController.current
+
+          LaunchedEffect(isEditingTestField) {
+            if (isEditingTestField) {
+              editFieldFocusRequester.requestFocus()
+              keyboardController?.show()
+            }
+          }
+
+          LaunchedEffect(isEditingTestField, returnFocusToBrowseBox) {
+            if (!isEditingTestField && returnFocusToBrowseBox) {
+              returnFocusToBrowseBox = false
+              browseBoxFocusRequester.requestFocus()
+            }
+          }
+
+          BackHandler(enabled = isEditingTestField) {
+            keyboardController?.hide()
+            returnFocusToBrowseBox = true
+            isEditingTestField = false
+          }
+
+          Box(
             modifier = Modifier
               .fillMaxWidth()
-              .testTag("system_ime_test_field"),
-          )
+              .focusRequester(browseBoxFocusRequester)
+              .clip(RoundedCornerShape(12.dp))
+              .then(
+                if (isTestBoxFocused && !isEditingTestField) {
+                  Modifier
+                    .shadow(
+                      elevation = 8.dp,
+                      shape = RoundedCornerShape(12.dp),
+                      ambientColor = BrightGold,
+                      spotColor = BrightGold,
+                    )
+                    .border(3.dp, BrightGold, RoundedCornerShape(12.dp))
+                } else {
+                  Modifier
+                }
+              )
+              .onFocusChanged { isTestBoxFocused = it.hasFocus }
+              .then(
+                if (!isEditingTestField) {
+                  Modifier
+                    .clickable {
+                      editFieldGainedFocus = false
+                      isEditingTestField = true
+                    }
+                    .testTag("system_ime_test_field")
+                } else {
+                  Modifier
+                }
+              )
+              .padding(4.dp),
+          ) {
+            OutlinedTextField(
+              value = statusState.systemTestText,
+              onValueChange = onSystemTestTextChange,
+              enabled = isEditingTestField,
+              label = { Text(stringResource(R.string.playground_system_field_label)) },
+              placeholder = { Text(stringResource(R.string.playground_system_field_placeholder)) },
+              supportingText = {
+                Text(
+                  text = if (isEditingTestField) {
+                    "Press Done or Back when finished testing."
+                  } else {
+                    "Press OK on your remote to bring up the keyboard."
+                  },
+                )
+              },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+              keyboardActions = KeyboardActions(
+                onDone = {
+                  keyboardController?.hide()
+                  returnFocusToBrowseBox = true
+                  isEditingTestField = false
+                },
+              ),
+              colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = BrightGold,
+                unfocusedBorderColor = ObsidianCardBorder,
+                focusedLabelColor = BrightGold,
+                cursorColor = BrightGold,
+                focusedSupportingTextColor = BrightGold,
+                disabledTextColor = TextPrimary,
+                disabledBorderColor = if (isTestBoxFocused) BrightGold else ObsidianCardBorder,
+                disabledLabelColor = if (isTestBoxFocused) BrightGold else TextSecondary,
+                disabledPlaceholderColor = TextMuted,
+                disabledSupportingTextColor = if (isTestBoxFocused) BrightGold else TextMuted,
+              ),
+              modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                  if (isEditingTestField) {
+                    Modifier
+                      .focusRequester(editFieldFocusRequester)
+                      .onFocusChanged { state ->
+                        if (state.hasFocus) {
+                          editFieldGainedFocus = true
+                        } else if (editFieldGainedFocus) {
+                          isEditingTestField = false
+                        }
+                      }
+                      .testTag("system_ime_test_field_editor")
+                  } else {
+                    Modifier
+                  }
+                ),
+            )
+          }
         }
       }
 
@@ -591,7 +699,7 @@ fun UnifiedSettingsScreen(
               border = BorderStroke(1.dp, ObsidianCardBorder),
             ) {
               Text(
-                text = "v${BuildConfig.VERSION_NAME} (b${BuildConfig.VERSION_CODE})",
+                text = "Installed: v${BuildConfig.VERSION_NAME} (b${BuildConfig.VERSION_CODE})",
                 color = BrightGold,
                 fontFamily = JetBrainsMonoFontFamily,
                 style = MaterialTheme.typography.labelSmall,
@@ -704,7 +812,7 @@ fun UnifiedSettingsScreen(
                       text = if (release.isNewerThanCurrent) {
                         "Update available: ${release.releaseName} (${release.tagName})"
                       } else {
-                        "Up to date — Installed v${BuildConfig.VERSION_NAME}, GitHub ${release.tagName}"
+                        "Up to date — Installed v${BuildConfig.VERSION_NAME} matches GitHub ${release.tagName}"
                       },
                       style = MaterialTheme.typography.titleMedium,
                       color = TextPrimary,
@@ -813,11 +921,8 @@ fun UnifiedSettingsScreen(
                     UpdateInstallState.Idle -> Unit
                   }
 
-                  Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                  ) {
-                    if (release.apkDownloadUrl != null && release.isNewerThanCurrent) {
+                  if (release.isNewerThanCurrent) {
+                    if (release.apkDownloadUrl != null) {
                       GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
                         Button(
                           onClick = { onDownloadAndInstallClick(release.apkDownloadUrl) },
@@ -842,23 +947,12 @@ fun UnifiedSettingsScreen(
                           )
                         }
                       }
-                    }
-
-                    GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
-                      FilledTonalButton(
-                        onClick = { onOpenUpdateBrowserClick(release.htmlUrl) },
-                        modifier = focusModifier
-                          .minimumInteractiveComponentSize()
-                          .testTag("open_update_browser_button"),
-                      ) {
-                        Icon(
-                          imageVector = Icons.Rounded.OpenInNew,
-                          contentDescription = null,
-                          modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.updater_open_browser))
-                      }
+                    } else {
+                      Text(
+                        text = "Release ${release.tagName} does not have an APK asset attached yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = StatusWarning,
+                      )
                     }
                   }
                 }
