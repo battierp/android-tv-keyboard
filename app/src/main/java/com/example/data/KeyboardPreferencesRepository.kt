@@ -17,27 +17,23 @@ private val Context.keyboardDataStore: DataStore<Preferences> by preferencesData
 class KeyboardPreferencesRepository(private val context: Context) {
 
   private object Keys {
-    val FOCUS_ACCENT = stringPreferencesKey("focus_accent")
+    val KEY_TEXT_COLOR = stringPreferencesKey("key_text_color")
     val OVERLAY_OPACITY = stringPreferencesKey("overlay_opacity")
     val KEY_DENSITY = stringPreferencesKey("key_density")
     val SHOW_SUGGESTIONS = booleanPreferencesKey("show_suggestions")
-    val SHOW_SHORTCUT_LEGEND = booleanPreferencesKey("show_shortcut_legend")
-    val KEY_CLICK_SOUND = booleanPreferencesKey("key_click_sound")
   }
 
   val settingsFlow: Flow<KeyboardSettings> = context.keyboardDataStore.data.map { prefs ->
     KeyboardSettings(
-      focusAccent = enumValueOfOrDefault(prefs[Keys.FOCUS_ACCENT], FocusAccent.CYAN),
+      keyTextColor = enumValueOfOrDefault(prefs[Keys.KEY_TEXT_COLOR], KeyTextColor.CRISP_WHITE),
       overlayOpacity = enumValueOfOrDefault(prefs[Keys.OVERLAY_OPACITY], OverlayOpacity.TRANSLUCENT),
       keyDensity = enumValueOfOrDefault(prefs[Keys.KEY_DENSITY], KeyDensity.STANDARD),
       showSuggestions = prefs[Keys.SHOW_SUGGESTIONS] ?: true,
-      showShortcutLegend = prefs[Keys.SHOW_SHORTCUT_LEGEND] ?: true,
-      keyClickSound = prefs[Keys.KEY_CLICK_SOUND] ?: true,
     )
   }
 
-  suspend fun setFocusAccent(accent: FocusAccent) {
-    context.keyboardDataStore.edit { it[Keys.FOCUS_ACCENT] = accent.name }
+  suspend fun setKeyTextColor(color: KeyTextColor) {
+    context.keyboardDataStore.edit { it[Keys.KEY_TEXT_COLOR] = color.name }
   }
 
   suspend fun setOverlayOpacity(opacity: OverlayOpacity) {
@@ -50,14 +46,6 @@ class KeyboardPreferencesRepository(private val context: Context) {
 
   suspend fun setShowSuggestions(enabled: Boolean) {
     context.keyboardDataStore.edit { it[Keys.SHOW_SUGGESTIONS] = enabled }
-  }
-
-  suspend fun setShowShortcutLegend(enabled: Boolean) {
-    context.keyboardDataStore.edit { it[Keys.SHOW_SHORTCUT_LEGEND] = enabled }
-  }
-
-  suspend fun setKeyClickSound(enabled: Boolean) {
-    context.keyboardDataStore.edit { it[Keys.KEY_CLICK_SOUND] = enabled }
   }
 
   private inline fun <reified T : Enum<T>> enumValueOfOrDefault(value: String?, default: T): T {

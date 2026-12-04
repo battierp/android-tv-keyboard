@@ -14,9 +14,9 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
-import com.example.data.FocusAccent
 import com.example.data.GitHubUpdater
 import com.example.data.KeyDensity
+import com.example.data.KeyTextColor
 import com.example.data.KeyboardPreferencesRepository
 import com.example.data.KeyboardSettings
 import com.example.data.OverlayOpacity
@@ -270,8 +270,8 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
-  fun setFocusAccent(accent: FocusAccent) {
-    viewModelScope.launch { repository.setFocusAccent(accent) }
+  fun setKeyTextColor(color: KeyTextColor) {
+    viewModelScope.launch { repository.setKeyTextColor(color) }
   }
 
   fun setOverlayOpacity(opacity: OverlayOpacity) {
@@ -284,13 +284,5 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun setShowSuggestions(enabled: Boolean) {
     viewModelScope.launch { repository.setShowSuggestions(enabled) }
-  }
-
-  fun setShowShortcutLegend(enabled: Boolean) {
-    viewModelScope.launch { repository.setShowShortcutLegend(enabled) }
-  }
-
-  fun setKeyClickSound(enabled: Boolean) {
-    viewModelScope.launch { repository.setKeyClickSound(enabled) }
   }
 }

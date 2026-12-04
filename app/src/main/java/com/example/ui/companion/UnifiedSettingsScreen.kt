@@ -84,8 +84,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.BuildConfig
 import com.example.R
-import com.example.data.FocusAccent
 import com.example.data.KeyDensity
+import com.example.data.KeyTextColor
 import com.example.data.KeyboardSettings
 import com.example.data.OverlayOpacity
 import com.example.data.UpdateCheckResult
@@ -114,12 +114,10 @@ fun UnifiedSettingsScreen(
   onRefreshStatusClick: () -> Unit,
   onSystemTestTextChange: (String) -> Unit,
   onClearTestText: () -> Unit,
-  onFocusAccentSelected: (FocusAccent) -> Unit,
+  onKeyTextColorSelected: (KeyTextColor) -> Unit,
   onOverlayOpacitySelected: (OverlayOpacity) -> Unit,
   onKeyDensitySelected: (KeyDensity) -> Unit,
   onShowSuggestionsChanged: (Boolean) -> Unit,
-  onShowShortcutLegendChanged: (Boolean) -> Unit,
-  onKeyClickSoundChanged: (Boolean) -> Unit,
   onCheckForUpdatesClick: () -> Unit,
   onDownloadAndInstallClick: (String) -> Unit,
   onGrantInstallPermissionClick: () -> Unit,
@@ -127,7 +125,7 @@ fun UnifiedSettingsScreen(
   modifier: Modifier = Modifier,
 ) {
   val scrollState = rememberScrollState()
-  val accentColor = settings.focusAccent.color
+  val accentColor = CyanElectric
   val isFullyActivated = statusState.isImeEnabled && statusState.isImeDefault
 
   Box(
@@ -553,7 +551,7 @@ fun UnifiedSettingsScreen(
 
           Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-              text = stringResource(R.string.settings_focus_accent),
+              text = stringResource(R.string.settings_key_text_color),
               style = MaterialTheme.typography.titleMedium,
               color = TextPrimary,
             )
@@ -561,14 +559,14 @@ fun UnifiedSettingsScreen(
               horizontalArrangement = Arrangement.spacedBy(10.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              FocusAccent.entries.forEach { accent ->
+              KeyTextColor.entries.forEach { colorOption ->
                 OptionChip(
-                  label = accent.label,
-                  selected = settings.focusAccent == accent,
-                  accentColor = accent.color,
-                  swatchColor = accent.color,
-                  onClick = { onFocusAccentSelected(accent) },
-                  testTag = "accent_option_${accent.name.lowercase()}",
+                  label = colorOption.label,
+                  selected = settings.keyTextColor == colorOption,
+                  accentColor = colorOption.color,
+                  swatchColor = colorOption.color,
+                  onClick = { onKeyTextColorSelected(colorOption) },
+                  testTag = "key_text_color_${colorOption.name.lowercase()}",
                 )
               }
             }
@@ -625,22 +623,6 @@ fun UnifiedSettingsScreen(
             accentColor = accentColor,
             onCheckedChange = onShowSuggestionsChanged,
             testTag = "toggle_suggestions",
-          )
-          SettingToggleRow(
-            title = stringResource(R.string.settings_legend_title),
-            description = stringResource(R.string.settings_legend_desc),
-            checked = settings.showShortcutLegend,
-            accentColor = accentColor,
-            onCheckedChange = onShowShortcutLegendChanged,
-            testTag = "toggle_shortcut_legend",
-          )
-          SettingToggleRow(
-            title = stringResource(R.string.settings_sound_title),
-            description = stringResource(R.string.settings_sound_desc),
-            checked = settings.keyClickSound,
-            accentColor = accentColor,
-            onCheckedChange = onKeyClickSoundChanged,
-            testTag = "toggle_key_sound",
           )
         }
       }

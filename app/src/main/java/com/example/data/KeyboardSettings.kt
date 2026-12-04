@@ -1,16 +1,16 @@
 package com.example.data
 
 import androidx.compose.ui.graphics.Color
-import com.example.ui.theme.AmberGold
-import com.example.ui.theme.CyanElectric
-import com.example.ui.theme.EmeraldMint
-import com.example.ui.theme.PureWhiteFocus
 
-enum class FocusAccent(val label: String, val color: Color, val focusedBg: Color) {
-  CYAN("Electric Cyan", CyanElectric, Color(0xFF16354D)),
-  AMBER("Bright Gold", AmberGold, Color(0xFF42300D)),
-  EMERALD("Emerald Mint", EmeraldMint, Color(0xFF11392B)),
-  WHITE("Pure White", PureWhiteFocus, Color(0xFF2B3547)),
+enum class KeyTextColor(val label: String, val color: Color) {
+  CRISP_WHITE("Crisp White", Color(0xFFF8FAFC)),
+  ELECTRIC_CYAN("Electric Cyan", Color(0xFF38BDF8)),
+  BRIGHT_GOLD("Bright Gold", Color(0xFFFFD600)),
+  MINT_EMERALD("Mint Emerald", Color(0xFF34D399)),
+  CORAL_PEACH("Coral Peach", Color(0xFFFF8A65)),
+  SKY_LAVENDER("Sky Lavender", Color(0xFFC4B5FD)),
+  HOT_PINK("Hot Pink", Color(0xFFF472B6)),
+  LIME_GLOW("Lime Glow", Color(0xFFA3E635)),
 }
 
 enum class OverlayOpacity(val label: String, val alpha: Float) {
@@ -26,10 +26,8 @@ enum class KeyDensity(val label: String, val keyHeightDp: Int) {
 }
 
 data class KeyboardSettings(
-  val focusAccent: FocusAccent = FocusAccent.CYAN,
+  val keyTextColor: KeyTextColor = KeyTextColor.CRISP_WHITE,
   val overlayOpacity: OverlayOpacity = OverlayOpacity.TRANSLUCENT,
   val keyDensity: KeyDensity = KeyDensity.STANDARD,
   val showSuggestions: Boolean = true,
-  val showShortcutLegend: Boolean = true,
-  val keyClickSound: Boolean = true,
 )

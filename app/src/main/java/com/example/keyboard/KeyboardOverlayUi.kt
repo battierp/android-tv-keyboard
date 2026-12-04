@@ -73,6 +73,7 @@ import com.example.ui.theme.KeySpecialSurface
 import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.ObsidianElevated
 import com.example.ui.theme.PlusJakartaSansFontFamily
+import com.example.ui.theme.PureWhiteFocus
 import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.StatusWarning
 import com.example.ui.theme.TextMuted
@@ -87,8 +88,9 @@ fun KeyboardOverlayUi(
   controller: KeyboardController,
   modifier: Modifier = Modifier,
 ) {
-  val accentColor = settings.focusAccent.color
-  val focusedBg = settings.focusAccent.focusedBg
+  val accentColor = PureWhiteFocus
+  val focusedBg = Color(0xFF2B3547)
+  val keyTextColor = settings.keyTextColor.color
   val backdropColor = ObsidianDeep.copy(alpha = settings.overlayOpacity.alpha)
   val keyHeight = settings.keyDensity.keyHeightDp.dp
 
@@ -158,6 +160,7 @@ fun KeyboardOverlayUi(
                   isPressed = isPressed,
                   accentColor = accentColor,
                   focusedBg = focusedBg,
+                  keyTextColor = keyTextColor,
                   modifier = Modifier
                     .weight(keySpec.weight)
                     .height(keyHeight)
@@ -221,11 +224,6 @@ fun KeyboardOverlayUi(
             )
           }
         }
-      }
-
-      // Bottom D-Pad Shortcut Legend Strip
-      if (settings.showShortcutLegend) {
-        ShortcutLegendStrip(accentColor = accentColor)
       }
     }
   }
@@ -327,6 +325,7 @@ private fun KeyboardKeycap(
   isPressed: Boolean,
   accentColor: Color,
   focusedBg: Color,
+  keyTextColor: Color,
   modifier: Modifier = Modifier,
 ) {
   val scale by animateFloatAsState(
@@ -394,7 +393,7 @@ private fun KeyboardKeycap(
     if (keySpec.secondaryHint != null) {
       Text(
         text = keySpec.secondaryHint,
-        color = if (isFocused) accentColor else TextSecondary,
+        color = if (isFocused) accentColor else keyTextColor.copy(alpha = 0.78f),
         fontFamily = JetBrainsMonoFontFamily,
         fontSize = if (isTopNumberRow) 15.sp else 11.sp,
         fontWeight = FontWeight.SemiBold,
@@ -424,7 +423,7 @@ private fun KeyboardKeycap(
           }
           Text(
             text = display,
-            color = TextPrimary,
+            color = keyTextColor,
             fontFamily = SpaceGroteskFontFamily,
             fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
             fontSize = if (hasTopNumberPreview) 21.sp else 22.sp,
@@ -618,33 +617,5 @@ private fun MiniPopupOverlay(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun ShortcutLegendStrip(accentColor: Color) {
-  Row(
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(top = 1.dp, start = 4.dp, end = 4.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(
-      text = "HOLD 1–0: ! @ # $ % ^ & * ( )",
-      color = TextMuted,
-      fontFamily = JetBrainsMonoFontFamily,
-      fontSize = 9.sp,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
-    Text(
-      text = "HOLD ⌫ / REW: DELETE WORD BY WORD",
-      color = accentColor.copy(alpha = 0.78f),
-      fontFamily = JetBrainsMonoFontFamily,
-      fontSize = 9.sp,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
   }
 }

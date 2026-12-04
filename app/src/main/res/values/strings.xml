@@ -23,15 +23,11 @@
     <string name="playground_system_field_placeholder">Press OK to open your TV keyboard...</string>
     <string name="playground_clear">Clear</string>
     <string name="settings_appearance_title">Appearance &amp; Behavior</string>
-    <string name="settings_focus_accent">Keyboard Focus Ring Color</string>
+    <string name="settings_key_text_color">Letter &amp; Number Color</string>
     <string name="settings_overlay_opacity">Overlay Backdrop</string>
     <string name="settings_key_density">Key Height Density</string>
     <string name="settings_suggestions_title">Word Suggestions Bar</string>
     <string name="settings_suggestions_desc">Show offline predictive word chips while typing</string>
-    <string name="settings_legend_title">Show Shortcut Hint Strip</string>
-    <string name="settings_legend_desc">Display compact hold-key hints along the bottom edge</string>
-    <string name="settings_sound_title">Key Click Sound</string>
-    <string name="settings_sound_desc">Play a subtle system click sound on D-pad key presses</string>
     <string name="updater_card_title">App Updates</string>
     <string name="updater_card_desc">Automatically checks your GitHub Releases against the installed version.</string>
     <string name="updater_check_button">Check Now</string>

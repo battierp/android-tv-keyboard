@@ -1,11 +1,9 @@
 package com.example.ime
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
-import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -46,7 +44,6 @@ class TvKeyboardService : InputMethodService() {
   private lateinit var preferencesRepository: KeyboardPreferencesRepository
   private lateinit var controller: KeyboardController
   private val settingsState = MutableStateFlow(KeyboardSettings())
-  private var audioManager: AudioManager? = null
   private var currentEditorInfo: EditorInfo? = null
   private var speechRecognizer: SpeechRecognizer? = null
   private var isListeningVoice = false
@@ -56,7 +53,6 @@ class TvKeyboardService : InputMethodService() {
     lifecycleOwner.onCreate()
     preferencesRepository = KeyboardPreferencesRepository(applicationContext)
     controller = KeyboardController(serviceScope)
-    audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
     preferencesRepository.settingsFlow
       .onEach { updated ->
@@ -302,10 +298,6 @@ class TvKeyboardService : InputMethodService() {
         return
       }
       startVoiceRecognition()
-    }
-
-    override fun playKeyClickSound() {
-      audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.45f)
     }
   }
 

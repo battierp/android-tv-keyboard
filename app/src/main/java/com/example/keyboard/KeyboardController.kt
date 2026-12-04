@@ -26,7 +26,6 @@ interface TextInputTarget {
   fun dismissKeyboard()
   fun openCompanionSettings()
   fun startOrStopVoiceInput()
-  fun playKeyClickSound()
 }
 
 class KeyboardController(
@@ -296,7 +295,6 @@ class KeyboardController(
           holdJob = scope.launch {
             delay(380L)
             longPressTriggeredForCurrentPress = true
-            playClickIfEnabled()
             _uiState.update {
               it.copy(
                 miniPopup = MiniPopupState(
@@ -373,7 +371,6 @@ class KeyboardController(
   fun commitMiniPopupSelection(index: Int) {
     val popup = _uiState.value.miniPopup ?: return
     val chosen = popup.options.getOrNull(index) ?: return
-    playClickIfEnabled()
     commitLiteralText(chosen)
     _uiState.update { it.copy(miniPopup = null, activePressedKeyId = null) }
   }
@@ -411,7 +408,6 @@ class KeyboardController(
   }
 
   fun onVoiceInputClicked() {
-    playClickIfEnabled()
     target?.startOrStopVoiceInput()
   }
 
@@ -452,7 +448,6 @@ class KeyboardController(
   }
 
   fun onSettingsClicked() {
-    playClickIfEnabled()
     target?.openCompanionSettings()
   }
 
@@ -466,7 +461,6 @@ class KeyboardController(
   private fun triggerKeyAction(key: KeySpec, row: Int, col: Int) {
     when (val action = key.action) {
       is KeyAction.Character -> {
-        playClickIfEnabled()
         val text = when (_uiState.value.shiftState) {
           ShiftState.OFF -> action.lower
           ShiftState.SHIFT, ShiftState.CAPS_LOCK -> action.upper
@@ -474,7 +468,6 @@ class KeyboardController(
         commitCharacter(text)
       }
       is KeyAction.SymbolPicker -> {
-        playClickIfEnabled()
         _uiState.update { state ->
           val alreadyOpenForKey = state.miniPopup?.anchorRow == row && state.miniPopup.anchorCol == col
           state.copy(
@@ -495,21 +488,18 @@ class KeyboardController(
       KeyAction.VoiceInput -> onVoiceInputClicked()
       KeyAction.OpenSettings -> onSettingsClicked()
       KeyAction.CaseToggle -> {
-        playClickIfEnabled()
         cycleShiftState()
       }
       KeyAction.Backspace -> performBackspace()
       KeyAction.CursorLeft -> performCursorMove(-1)
       KeyAction.CursorRight -> performCursorMove(1)
       KeyAction.Space -> {
-        playClickIfEnabled()
         target?.finishComposingText()
         target?.commitText(" ")
         _uiState.update { it.copy(composingWord = "") }
         refreshSuggestionsFromTarget()
       }
       KeyAction.PrimaryAction -> {
-        playClickIfEnabled()
         target?.finishComposingText()
         target?.performPrimaryAction()
         _uiState.update { it.copy(composingWord = "") }
@@ -544,7 +534,6 @@ class KeyboardController(
 
   private fun applySuggestion(word: String) {
     val activeTarget = target ?: return
-    playClickIfEnabled()
     activeTarget.finishComposingText()
     val currentWord = extractTrailingWord(activeTarget.getTextBeforeCursor(32))
     if (currentWord.isNotEmpty()) {
@@ -563,7 +552,6 @@ class KeyboardController(
 
   private fun performBackspace() {
     val activeTarget = target ?: return
-    playClickIfEnabled()
     activeTarget.finishComposingText()
     activeTarget.deleteBeforeCursor(1)
     syncComposingFromTarget()
@@ -574,7 +562,6 @@ class KeyboardController(
     activeTarget.finishComposingText()
     val before = activeTarget.getTextBeforeCursor(64)
     if (before.isEmpty()) return false
-    playClickIfEnabled()
     var deleteCount = 0
     var idx = before.length - 1
     while (idx >= 0 && before[idx].isWhitespace()) {
@@ -593,7 +580,6 @@ class KeyboardController(
 
   private fun performCursorMove(delta: Int) {
     val activeTarget = target ?: return
-    playClickIfEnabled()
     activeTarget.finishComposingText()
     activeTarget.moveCursor(delta)
     syncComposingFromTarget()
@@ -607,12 +593,6 @@ class KeyboardController(
         ShiftState.CAPS_LOCK -> ShiftState.OFF
       }
       state.copy(shiftState = next)
-    }
-  }
-
-  private fun playClickIfEnabled() {
-    if (settings.keyClickSound) {
-      target?.playKeyClickSound()
     }
   }
 

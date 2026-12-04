@@ -1,5 +1,6 @@
 package com.example.keyboard
 
+import com.example.data.KeyTextColor
 import com.example.data.KeyboardSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -65,7 +66,6 @@ class KeyboardControllerTest {
     override fun startOrStopVoiceInput() {
       voiceInvocations++
     }
-    override fun playKeyClickSound() = Unit
   }
 
   @Test
@@ -308,5 +308,20 @@ class KeyboardControllerTest {
     controller.moveFocusUp()
     assertEquals(FocusZone.KEYS, controller.uiState.value.focusZone)
     assertEquals(4, controller.uiState.value.focusedRow)
+  }
+
+  @Test
+  fun `default settings use crisp white key text color with 8 bright color choices`() {
+    val defaults = KeyboardSettings()
+    assertEquals(KeyTextColor.CRISP_WHITE, defaults.keyTextColor)
+    assertEquals(8, KeyTextColor.entries.size)
+    // Verify every option has high luminance over dark backgrounds (no dark colors)
+    KeyTextColor.entries.forEach { option ->
+      val r = option.color.red
+      val g = option.color.green
+      val b = option.color.blue
+      val luminance = 0.2126f * r + 0.7152f * g + 0.0722f * b
+      assertTrue("Expected bright color for ${option.label}, luminance=$luminance", luminance > 0.35f)
+    }
   }
 }
