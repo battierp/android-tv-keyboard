@@ -1,0 +1,70 @@
+name: Build & Release Lumina Keys APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare debug keystore
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 -d debug.keystore.base64 > debug.keystore
+          fi
+          chmod +x gradlew
+
+      - name: Run keyboard unit tests
+        run: ./gradlew :app:testDebugUnitTest --tests "com.example.keyboard.KeyboardControllerTest" --no-daemon
+
+      - name: Build TV-compatible APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+
+      - name: Prepare release asset
+        run: cp app/build/outputs/apk/debug/app-debug.apk lumina-keys-tv.apk
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumina-keys-tv-apk
+          path: lumina-keys-tv.apk
+
+      - name: Publish APK to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'latest' }}
+          name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'Lumina Keys TV (Latest Build)' }}
+          body: |
+            Automated build of **Lumina Keys** for Google TV & Android TV boxes.
+
+            ### How to install on Google TV / Android TV
+            1. Download `lumina-keys-tv.apk` below and install it on your TV box.
+            2. Open **Lumina Keys** and follow the 2-step guide (**Settings → System → Keyboard → Manage keyboards** and **Current keyboard**).
+          files: lumina-keys-tv.apk
+          prerelease: false
+          make_latest: true
