@@ -286,10 +286,6 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     viewModelScope.launch { repository.setShowSuggestions(enabled) }
   }
 
-  fun setEnableQuickShortcuts(enabled: Boolean) {
-    viewModelScope.launch { repository.setEnableQuickShortcuts(enabled) }
-  }
-
   fun setShowShortcutLegend(enabled: Boolean) {
     viewModelScope.launch { repository.setShowShortcutLegend(enabled) }
   }

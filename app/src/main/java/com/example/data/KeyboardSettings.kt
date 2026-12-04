@@ -30,7 +30,6 @@ data class KeyboardSettings(
   val overlayOpacity: OverlayOpacity = OverlayOpacity.TRANSLUCENT,
   val keyDensity: KeyDensity = KeyDensity.STANDARD,
   val showSuggestions: Boolean = true,
-  val enableQuickShortcuts: Boolean = true,
   val showShortcutLegend: Boolean = true,
   val keyClickSound: Boolean = true,
 )

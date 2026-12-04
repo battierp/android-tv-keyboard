@@ -21,7 +21,6 @@ class KeyboardPreferencesRepository(private val context: Context) {
     val OVERLAY_OPACITY = stringPreferencesKey("overlay_opacity")
     val KEY_DENSITY = stringPreferencesKey("key_density")
     val SHOW_SUGGESTIONS = booleanPreferencesKey("show_suggestions")
-    val ENABLE_QUICK_SHORTCUTS = booleanPreferencesKey("enable_quick_shortcuts")
     val SHOW_SHORTCUT_LEGEND = booleanPreferencesKey("show_shortcut_legend")
     val KEY_CLICK_SOUND = booleanPreferencesKey("key_click_sound")
   }
@@ -32,7 +31,6 @@ class KeyboardPreferencesRepository(private val context: Context) {
       overlayOpacity = enumValueOfOrDefault(prefs[Keys.OVERLAY_OPACITY], OverlayOpacity.TRANSLUCENT),
       keyDensity = enumValueOfOrDefault(prefs[Keys.KEY_DENSITY], KeyDensity.STANDARD),
       showSuggestions = prefs[Keys.SHOW_SUGGESTIONS] ?: true,
-      enableQuickShortcuts = prefs[Keys.ENABLE_QUICK_SHORTCUTS] ?: true,
       showShortcutLegend = prefs[Keys.SHOW_SHORTCUT_LEGEND] ?: true,
       keyClickSound = prefs[Keys.KEY_CLICK_SOUND] ?: true,
     )
@@ -52,10 +50,6 @@ class KeyboardPreferencesRepository(private val context: Context) {
 
   suspend fun setShowSuggestions(enabled: Boolean) {
     context.keyboardDataStore.edit { it[Keys.SHOW_SUGGESTIONS] = enabled }
-  }
-
-  suspend fun setEnableQuickShortcuts(enabled: Boolean) {
-    context.keyboardDataStore.edit { it[Keys.ENABLE_QUICK_SHORTCUTS] = enabled }
   }
 
   suspend fun setShowShortcutLegend(enabled: Boolean) {

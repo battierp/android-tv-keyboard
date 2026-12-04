@@ -168,12 +168,6 @@ class TvKeyboardService : InputMethodService() {
         }
         true
       }
-      KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-        if (event.repeatCount == 0) {
-          controller.handleRemoteShortcut(KeyboardController.RemoteShortcut.QUICK_SPACE)
-        }
-        true
-      }
       KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
         if (event.repeatCount == 0) {
           controller.handleRemoteShortcut(KeyboardController.RemoteShortcut.TOGGLE_CASE)
@@ -206,7 +200,6 @@ class TvKeyboardService : InputMethodService() {
       KeyEvent.KEYCODE_DPAD_LEFT,
       KeyEvent.KEYCODE_DPAD_RIGHT,
       KeyEvent.KEYCODE_MEDIA_REWIND,
-      KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
       KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
       KeyEvent.KEYCODE_BACK -> true
       else -> super.onKeyUp(keyCode, event)

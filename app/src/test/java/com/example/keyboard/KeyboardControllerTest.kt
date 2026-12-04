@@ -193,11 +193,14 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `word suggestions update and apply cleanly`() = runTest {
+  fun `suggestions remain empty until typing starts and clear after selecting a word`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
     val target = FakeTextTarget()
     controller.attachTarget(target)
+
+    // Nothing up top before typing starts
+    assertTrue(controller.uiState.value.suggestions.isEmpty())
 
     // Type "net" -> n is (3,6), e is (1,2), t is (1,4)
     controller.onKeyPressDown(3, 6); controller.onKeyPressUp(3, 6) // n
@@ -209,6 +212,7 @@ class KeyboardControllerTest {
     val idx = suggestions.indexOf("netflix")
     controller.onSuggestionClicked(idx)
     assertEquals("netflix ", target.buffer.toString())
+    assertTrue(controller.uiState.value.suggestions.isEmpty())
   }
 
   @Test
@@ -233,6 +237,52 @@ class KeyboardControllerTest {
     controller.onKeyPressDown(2, 1); controller.onKeyPressUp(2, 1) // S
     assertEquals("QAS", target.buffer.toString())
     assertEquals(ShiftState.CAPS_LOCK, controller.uiState.value.shiftState)
+  }
+
+  @Test
+  fun `holding backspace deletes word by word cleanly without duplicating text`() = runTest {
+    val scope = TestScope(StandardTestDispatcher(testScheduler))
+    val controller = KeyboardController(scope)
+    val target = FakeTextTarget()
+    target.commitText("hello world bring")
+    controller.attachTarget(target)
+
+    // Focus and hold Backspace (row 3, col 9)
+    controller.focusKeyAt(3, 9)
+    controller.onFocusedPressDown()
+
+    // After 350ms -> deletes "bring" without creating "bringbrin"
+    advanceTimeBy(350)
+    runCurrent()
+    assertEquals("hello world ", target.buffer.toString())
+
+    // After another 150ms -> deletes "world " leaving "hello "
+    advanceTimeBy(150)
+    runCurrent()
+    assertEquals("hello ", target.buffer.toString())
+
+    // After another 150ms -> deletes "hello " -> completely cleared
+    advanceTimeBy(150)
+    runCurrent()
+    assertEquals("", target.buffer.toString())
+
+    controller.onFocusedPressUp()
+    assertEquals("", target.buffer.toString())
+  }
+
+  @Test
+  fun `dpad down from letter v lands directly on spacebar`() = runTest {
+    val scope = TestScope(StandardTestDispatcher(testScheduler))
+    val controller = KeyboardController(scope)
+    val target = FakeTextTarget()
+    controller.attachTarget(target)
+
+    // 'v' is at row 3, col 4; Spacebar is at row 4, col 4
+    controller.focusKeyAt(3, 4)
+    controller.moveFocusDown()
+    assertEquals(4, controller.uiState.value.focusedRow)
+    assertEquals(4, controller.uiState.value.focusedCol)
+    assertEquals(KeyAction.Space, TvKeyboardLayout.rows[4][controller.uiState.value.focusedCol].action)
   }
 
   @Test

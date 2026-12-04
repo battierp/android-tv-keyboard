@@ -118,7 +118,6 @@ fun UnifiedSettingsScreen(
   onOverlayOpacitySelected: (OverlayOpacity) -> Unit,
   onKeyDensitySelected: (KeyDensity) -> Unit,
   onShowSuggestionsChanged: (Boolean) -> Unit,
-  onEnableQuickShortcutsChanged: (Boolean) -> Unit,
   onShowShortcutLegendChanged: (Boolean) -> Unit,
   onKeyClickSoundChanged: (Boolean) -> Unit,
   onCheckForUpdatesClick: () -> Unit,
@@ -626,14 +625,6 @@ fun UnifiedSettingsScreen(
             accentColor = accentColor,
             onCheckedChange = onShowSuggestionsChanged,
             testTag = "toggle_suggestions",
-          )
-          SettingToggleRow(
-            title = stringResource(R.string.settings_shortcuts_title),
-            description = stringResource(R.string.settings_shortcuts_desc),
-            checked = settings.enableQuickShortcuts,
-            accentColor = accentColor,
-            onCheckedChange = onEnableQuickShortcutsChanged,
-            testTag = "toggle_quick_shortcuts",
           )
           SettingToggleRow(
             title = stringResource(R.string.settings_legend_title),

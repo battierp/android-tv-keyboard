@@ -113,8 +113,9 @@ fun KeyboardOverlayUi(
         .align(Alignment.Center),
       verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-      // Dynamic Suggestion / Status Strip — hidden completely when suggestions are off
-      val showTopBar = settings.showSuggestions || uiState.shortcutBannerMessage != null
+      // Dynamic Suggestion / Status Strip — hidden completely until user types or banner is active
+      val hasSuggestions = settings.showSuggestions && uiState.suggestions.isNotEmpty()
+      val showTopBar = hasSuggestions || uiState.shortcutBannerMessage != null
       if (showTopBar) {
         SuggestionBar(
           uiState = uiState,
@@ -223,7 +224,7 @@ fun KeyboardOverlayUi(
       }
 
       // Bottom D-Pad Shortcut Legend Strip
-      if (settings.enableQuickShortcuts && settings.showShortcutLegend) {
+      if (settings.showShortcutLegend) {
         ShortcutLegendStrip(accentColor = accentColor)
       }
     }
@@ -638,7 +639,7 @@ private fun ShortcutLegendStrip(accentColor: Color) {
       overflow = TextOverflow.Ellipsis,
     )
     Text(
-      text = "HOLD ⌫ / REW: DEL WORD  •  HOLD SPACE / FF: QUICK",
+      text = "HOLD ⌫ / REW: DELETE WORD BY WORD",
       color = accentColor.copy(alpha = 0.78f),
       fontFamily = JetBrainsMonoFontFamily,
       fontSize = 9.sp,

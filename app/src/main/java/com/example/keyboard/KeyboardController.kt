@@ -313,28 +313,15 @@ class KeyboardController(
       }
       KeyAction.Backspace -> {
         holdJob = scope.launch {
-          delay(360L)
+          delay(340L)
           longPressTriggeredForCurrentPress = true
-          var repeatCount = 0
-          while (true) {
-            if (settings.enableQuickShortcuts && repeatCount >= 3) {
-              deletePreviousWord()
-              showShortcutMessage("Word deleted")
-              break
-            } else {
-              performBackspace()
-            }
-            repeatCount++
-            delay(110L)
+          var deletedAny = false
+          while (deletePreviousWord()) {
+            deletedAny = true
+            delay(140L)
           }
-        }
-      }
-      KeyAction.Space -> {
-        if (settings.enableQuickShortcuts) {
-          holdJob = scope.launch {
-            delay(420L)
-            longPressTriggeredForCurrentPress = true
-            performQuickSpaceShortcut()
+          if (deletedAny) {
+            showShortcutMessage("Cleared")
           }
         }
       }
@@ -404,14 +391,11 @@ class KeyboardController(
   }
 
   fun handleRemoteShortcut(shortcut: RemoteShortcut) {
-    if (!settings.enableQuickShortcuts) return
     when (shortcut) {
       RemoteShortcut.DELETE_WORD -> {
-        deletePreviousWord()
-        showShortcutMessage("Rewind: Deleted word")
-      }
-      RemoteShortcut.QUICK_SPACE -> {
-        performQuickSpaceShortcut()
+        if (deletePreviousWord()) {
+          showShortcutMessage("Deleted word")
+        }
       }
       RemoteShortcut.TOGGLE_CASE -> {
         cycleShiftState()
@@ -535,43 +519,15 @@ class KeyboardController(
 
   private fun commitCharacter(charText: String) {
     val activeTarget = target ?: return
-    val isWordChar = charText.length == 1 && (charText[0].isLetter() || charText[0] == '\'')
-    if (isWordChar) {
-      val nextComposing = _uiState.value.composingWord + charText
-      activeTarget.setComposingText(nextComposing)
-      val nextShift = if (_uiState.value.shiftState == ShiftState.SHIFT) {
-        ShiftState.OFF
-      } else {
-        _uiState.value.shiftState
-      }
-      val nextSuggestions = if (settings.showSuggestions) {
-        dictionary.suggest(nextComposing)
-      } else {
-        emptyList()
-      }
-      _uiState.update {
-        it.copy(
-          composingWord = nextComposing,
-          shiftState = nextShift,
-          suggestions = nextSuggestions,
-        )
-      }
+    activeTarget.finishComposingText()
+    activeTarget.commitText(charText)
+    val nextShift = if (_uiState.value.shiftState == ShiftState.SHIFT) {
+      ShiftState.OFF
     } else {
-      activeTarget.finishComposingText()
-      activeTarget.commitText(charText)
-      val nextShift = if (_uiState.value.shiftState == ShiftState.SHIFT) {
-        ShiftState.OFF
-      } else {
-        _uiState.value.shiftState
-      }
-      _uiState.update {
-        it.copy(
-          composingWord = "",
-          shiftState = nextShift,
-          suggestions = if (settings.showSuggestions) dictionary.suggest("") else emptyList(),
-        )
-      }
+      _uiState.value.shiftState
     }
+    _uiState.update { it.copy(shiftState = nextShift) }
+    syncComposingFromTarget()
   }
 
   private fun commitLiteralText(text: String) {
@@ -582,32 +538,25 @@ class KeyboardController(
     } else {
       _uiState.value.shiftState
     }
-    _uiState.update {
-      it.copy(
-        composingWord = "",
-        shiftState = nextShift,
-        suggestions = if (settings.showSuggestions) dictionary.suggest("") else emptyList(),
-      )
-    }
+    _uiState.update { it.copy(shiftState = nextShift) }
+    syncComposingFromTarget()
   }
 
   private fun applySuggestion(word: String) {
     val activeTarget = target ?: return
     playClickIfEnabled()
-    val currentComposing = _uiState.value.composingWord
-    if (currentComposing.isNotEmpty()) {
-      activeTarget.setComposingText(word)
-      activeTarget.finishComposingText()
-      activeTarget.commitText(" ")
-    } else {
-      activeTarget.commitText("$word ")
+    activeTarget.finishComposingText()
+    val currentWord = extractTrailingWord(activeTarget.getTextBeforeCursor(32))
+    if (currentWord.isNotEmpty()) {
+      activeTarget.deleteBeforeCursor(currentWord.length)
     }
+    activeTarget.commitText("$word ")
     _uiState.update {
       it.copy(
         composingWord = "",
         focusZone = FocusZone.KEYS,
         focusedRow = 1,
-        suggestions = if (settings.showSuggestions) dictionary.suggest("") else emptyList(),
+        suggestions = emptyList(),
       )
     }
   }
@@ -615,46 +564,17 @@ class KeyboardController(
   private fun performBackspace() {
     val activeTarget = target ?: return
     playClickIfEnabled()
-    val currentComposing = _uiState.value.composingWord
-    if (currentComposing.isNotEmpty()) {
-      val trimmed = currentComposing.dropLast(1)
-      if (trimmed.isEmpty()) {
-        activeTarget.setComposingText("")
-        activeTarget.finishComposingText()
-      } else {
-        activeTarget.setComposingText(trimmed)
-      }
-      val nextSuggestions = if (settings.showSuggestions) {
-        dictionary.suggest(trimmed)
-      } else {
-        emptyList()
-      }
-      _uiState.update {
-        it.copy(composingWord = trimmed, suggestions = nextSuggestions)
-      }
-    } else {
-      activeTarget.deleteBeforeCursor(1)
-      syncComposingFromTarget()
-    }
+    activeTarget.finishComposingText()
+    activeTarget.deleteBeforeCursor(1)
+    syncComposingFromTarget()
   }
 
-  private fun deletePreviousWord() {
-    val activeTarget = target ?: return
+  private fun deletePreviousWord(): Boolean {
+    val activeTarget = target ?: return false
+    activeTarget.finishComposingText()
+    val before = activeTarget.getTextBeforeCursor(64)
+    if (before.isEmpty()) return false
     playClickIfEnabled()
-    val currentComposing = _uiState.value.composingWord
-    if (currentComposing.isNotEmpty()) {
-      activeTarget.setComposingText("")
-      activeTarget.finishComposingText()
-      _uiState.update {
-        it.copy(
-          composingWord = "",
-          suggestions = if (settings.showSuggestions) dictionary.suggest("") else emptyList(),
-        )
-      }
-      return
-    }
-    val before = activeTarget.getTextBeforeCursor(40)
-    if (before.isEmpty()) return
     var deleteCount = 0
     var idx = before.length - 1
     while (idx >= 0 && before[idx].isWhitespace()) {
@@ -665,31 +585,10 @@ class KeyboardController(
       deleteCount++
       idx--
     }
-    if (deleteCount > 0) {
-      activeTarget.deleteBeforeCursor(deleteCount)
-      syncComposingFromTarget()
-    }
-  }
-
-  private fun performQuickSpaceShortcut() {
-    val activeTarget = target ?: return
-    playClickIfEnabled()
-    val state = _uiState.value
-    if (state.composingWord.isNotEmpty() && settings.showSuggestions && state.suggestions.isNotEmpty()) {
-      val topWord = state.suggestions.first()
-      applySuggestion(topWord)
-      showShortcutMessage("Auto-completed \"$topWord\"")
-    } else {
-      val before = activeTarget.getTextBeforeCursor(2)
-      if (before.isNotEmpty() && before.last().isLetterOrDigit()) {
-        activeTarget.commitText(". ")
-        showShortcutMessage("Quick sentence (. )")
-      } else {
-        activeTarget.commitText(" ")
-        showShortcutMessage("Quick space")
-      }
-      syncComposingFromTarget()
-    }
+    if (deleteCount <= 0) return false
+    activeTarget.deleteBeforeCursor(deleteCount)
+    syncComposingFromTarget()
+    return true
   }
 
   private fun performCursorMove(delta: Int) {
@@ -743,14 +642,29 @@ class KeyboardController(
 
   private fun closestColForNormalizedX(rowIdx: Int, targetX: Float): Int {
     val row = TvKeyboardLayout.rows[rowIdx]
+    val totalWeight = row.sumOf { it.weight.toDouble() }.toFloat().coerceAtLeast(1f)
+    var prefix = 0f
     var bestCol = 0
-    var bestDist = Float.MAX_VALUE
+    var bestSpanDist = Float.MAX_VALUE
+    var bestCenterDist = Float.MAX_VALUE
     for (i in row.indices) {
-      val dist = abs(normalizedCenterX(rowIdx, i) - targetX)
-      if (dist < bestDist) {
-        bestDist = dist
+      val startX = prefix / totalWeight
+      val endX = (prefix + row[i].weight) / totalWeight
+      val centerX = (startX + endX) / 2f
+      val spanDist = when {
+        targetX < startX -> startX - targetX
+        targetX > endX -> targetX - endX
+        else -> 0f
+      }
+      val centerDist = abs(centerX - targetX)
+      if (spanDist < bestSpanDist - 1e-4f ||
+        (abs(spanDist - bestSpanDist) <= 1e-4f && centerDist < bestCenterDist)
+      ) {
+        bestSpanDist = spanDist
+        bestCenterDist = centerDist
         bestCol = i
       }
+      prefix += row[i].weight
     }
     return bestCol
   }
@@ -766,7 +680,6 @@ class KeyboardController(
 
   enum class RemoteShortcut {
     DELETE_WORD,
-    QUICK_SPACE,
     TOGGLE_CASE,
   }
 }

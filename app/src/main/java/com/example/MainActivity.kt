@@ -107,7 +107,6 @@ fun LuminaCompanionApp(
         onOverlayOpacitySelected = { viewModel.setOverlayOpacity(it) },
         onKeyDensitySelected = { viewModel.setKeyDensity(it) },
         onShowSuggestionsChanged = { viewModel.setShowSuggestions(it) },
-        onEnableQuickShortcutsChanged = { viewModel.setEnableQuickShortcuts(it) },
         onShowShortcutLegendChanged = { viewModel.setShowShortcutLegend(it) },
         onKeyClickSoundChanged = { viewModel.setKeyClickSound(it) },
         onCheckForUpdatesClick = { viewModel.checkForUpdates() },

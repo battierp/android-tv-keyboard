@@ -33,7 +33,7 @@ class OfflineTrieDictionary {
 
   fun suggest(prefix: String, maxResults: Int = 5): List<String> {
     val clean = prefix.trim().lowercase()
-    if (clean.isEmpty()) return DEFAULT_STARTER_SUGGESTIONS.take(maxResults)
+    if (clean.isEmpty()) return emptyList()
 
     var node = root
     for (ch in clean) {
@@ -79,10 +79,6 @@ class OfflineTrieDictionary {
   }
 
   companion object {
-    private val DEFAULT_STARTER_SUGGESTIONS = listOf(
-      "the", "movie", "show", "youtube", "netflix",
-    )
-
     // Ordered roughly by living-room / TV search & everyday English frequency
     private val COMMON_TV_AND_ENGLISH_WORDS = listOf(
       "the", "and", "for", "you", "that", "with", "this", "have", "from", "they",

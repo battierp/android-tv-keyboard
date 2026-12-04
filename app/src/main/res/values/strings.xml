@@ -27,11 +27,9 @@
     <string name="settings_overlay_opacity">Overlay Backdrop</string>
     <string name="settings_key_density">Key Height Density</string>
     <string name="settings_suggestions_title">Word Suggestions Bar</string>
-    <string name="settings_suggestions_desc">Show offline predictive word chips above the number row</string>
-    <string name="settings_shortcuts_title">D-Pad Quick Shortcuts</string>
-    <string name="settings_shortcuts_desc">Hold Backspace to delete words, hold Space for quick space, Rewind/FF remote shortcuts</string>
+    <string name="settings_suggestions_desc">Show offline predictive word chips while typing</string>
     <string name="settings_legend_title">Show Shortcut Hint Strip</string>
-    <string name="settings_legend_desc">Display compact remote shortcut hints along the bottom edge</string>
+    <string name="settings_legend_desc">Display compact hold-key hints along the bottom edge</string>
     <string name="settings_sound_title">Key Click Sound</string>
     <string name="settings_sound_desc">Play a subtle system click sound on D-pad key presses</string>
     <string name="updater_card_title">App Updates</string>
