@@ -1,10 +1,15 @@
 package com.example.ui.companion
 
+import android.app.Activity
 import android.app.Application
+import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
@@ -14,6 +19,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.BuildConfig
+import com.example.MainActivity
 import com.example.data.GitHubUpdater
 import com.example.data.KeyDensity
 import com.example.data.KeyTextColor
@@ -24,6 +30,7 @@ import com.example.data.UpdateCheckResult
 import com.example.data.UpdateInstallState
 import com.example.ime.TvKeyboardService
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +38,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class CompanionStatusUiState(
   val isImeEnabled: Boolean = false,
@@ -40,6 +48,7 @@ data class CompanionStatusUiState(
   val systemTestText: String = "",
   val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
   val updateInstallState: UpdateInstallState = UpdateInstallState.Idle,
+  val downloadedApkTag: String? = null,
 )
 
 class CompanionViewModel(application: Application) : AndroidViewModel(application) {
@@ -136,8 +145,10 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun checkForUpdates() {
+    val installState = _statusState.value.updateInstallState
     if (_statusState.value.updateCheckResult is UpdateCheckResult.Checking ||
-      _statusState.value.updateInstallState is UpdateInstallState.Downloading
+      installState is UpdateInstallState.Downloading ||
+      installState is UpdateInstallState.PreparingInstaller
     ) {
       return
     }
@@ -164,13 +175,42 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         repoInput = repo,
         currentVersionName = BuildConfig.VERSION_NAME,
       )
-      _statusState.update { it.copy(updateCheckResult = result) }
+      _statusState.update { current ->
+        val newReleaseTag = (result as? UpdateCheckResult.Success)?.release?.tagName
+        val keepDownloaded = newReleaseTag != null &&
+          newReleaseTag == current.downloadedApkTag &&
+          pendingApkFile?.exists() == true
+        if (!keepDownloaded) {
+          pendingApkFile = null
+        }
+        current.copy(
+          updateCheckResult = result,
+          downloadedApkTag = if (keepDownloaded) current.downloadedApkTag else null,
+        )
+      }
     }
   }
 
-  fun downloadAndInstallUpdate(context: Context, apkUrl: String) {
-    if (_statusState.value.updateInstallState is UpdateInstallState.Downloading) return
-    _statusState.update { it.copy(updateInstallState = UpdateInstallState.Downloading(0f)) }
+  fun downloadAndInstallUpdate(context: Context, apkUrl: String, tagName: String) {
+    val currentInstallState = _statusState.value.updateInstallState
+    if (currentInstallState is UpdateInstallState.Downloading ||
+      currentInstallState is UpdateInstallState.PreparingInstaller
+    ) {
+      return
+    }
+
+    val existingApk = pendingApkFile
+    if (_statusState.value.downloadedApkTag == tagName && existingApk != null && existingApk.exists()) {
+      installDownloadedApk(context, existingApk)
+      return
+    }
+
+    _statusState.update {
+      it.copy(
+        updateInstallState = UpdateInstallState.Downloading(0f),
+        downloadedApkTag = null,
+      )
+    }
 
     viewModelScope.launch {
       val result = GitHubUpdater.downloadApk(
@@ -186,13 +226,8 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
       result.fold(
         onSuccess = { apkFile ->
           pendingApkFile = apkFile
-          if (canInstallUnknownApps(context)) {
-            launchApkInstaller(context, apkFile)
-          } else {
-            _statusState.update {
-              it.copy(updateInstallState = UpdateInstallState.NeedsInstallPermission)
-            }
-          }
+          _statusState.update { it.copy(downloadedApkTag = tagName) }
+          installDownloadedApk(context, apkFile)
         },
         onFailure = { error ->
           _statusState.update {
@@ -229,12 +264,77 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun retryPendingInstall(context: Context) {
-    val apk = pendingApkFile ?: return
-    if (!apk.exists()) return
-    if (canInstallUnknownApps(context)) {
-      launchApkInstaller(context, apk)
+    val installState = _statusState.value.updateInstallState
+    if (installState is UpdateInstallState.Downloading ||
+      installState is UpdateInstallState.PreparingInstaller
+    ) {
+      return
+    }
+    val apk = pendingApkFile
+    if (apk != null && apk.exists()) {
+      installDownloadedApk(context, apk)
     } else {
-      openInstallUnknownAppsSettings(context)
+      val release = (_statusState.value.updateCheckResult as? UpdateCheckResult.Success)?.release
+      if (release?.apkDownloadUrl != null) {
+        downloadAndInstallUpdate(context, release.apkDownloadUrl, release.tagName)
+      }
+    }
+  }
+
+  fun onPackageInstallStatus(
+    status: Int,
+    confirmIntent: Intent?,
+    statusMessage: String?,
+    launchConfirmActivity: (Intent) -> Unit,
+  ) {
+    when (status) {
+      PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+        if (confirmIntent != null) {
+          try {
+            launchConfirmActivity(confirmIntent)
+            _statusState.update { it.copy(updateInstallState = UpdateInstallState.ReadyToInstall) }
+          } catch (e: Exception) {
+            val apk = pendingApkFile
+            if (apk != null && apk.exists()) {
+              fallbackViewInstaller(getApplication(), apk)
+            } else {
+              _statusState.update {
+                it.copy(
+                  updateInstallState = UpdateInstallState.Error(
+                    "Unable to open installer: ${e.localizedMessage ?: "error"}"
+                  )
+                )
+              }
+            }
+          }
+        } else {
+          val apk = pendingApkFile
+          if (apk != null && apk.exists()) {
+            fallbackViewInstaller(getApplication(), apk)
+          }
+        }
+      }
+      PackageInstaller.STATUS_SUCCESS -> {
+        _statusState.update { it.copy(updateInstallState = UpdateInstallState.ReadyToInstall) }
+      }
+      PackageInstaller.STATUS_FAILURE_ABORTED -> {
+        _statusState.update { it.copy(updateInstallState = UpdateInstallState.DownloadedReady) }
+      }
+      else -> {
+        val message = statusMessage?.takeIf { it.isNotBlank() }
+          ?: "Package installation failed (code $status)."
+        _statusState.update { it.copy(updateInstallState = UpdateInstallState.Error(message)) }
+      }
+    }
+  }
+
+  private fun installDownloadedApk(context: Context, apkFile: File) {
+    if (canInstallUnknownApps(context)) {
+      launchApkInstaller(context, apkFile)
+    } else {
+      _statusState.update {
+        it.copy(updateInstallState = UpdateInstallState.NeedsInstallPermission)
+      }
     }
   }
 
@@ -247,17 +347,71 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   private fun launchApkInstaller(context: Context, apkFile: File) {
+    _statusState.update { it.copy(updateInstallState = UpdateInstallState.PreparingInstaller) }
+    viewModelScope.launch {
+      try {
+        val appContext = context.applicationContext
+        withContext(Dispatchers.IO) {
+          val packageInstaller = appContext.packageManager.packageInstaller
+          packageInstaller.mySessions.forEach { info ->
+            runCatching { packageInstaller.abandonSession(info.sessionId) }
+          }
+          val params = PackageInstaller.SessionParams(
+            PackageInstaller.SessionParams.MODE_FULL_INSTALL
+          ).apply {
+            setAppPackageName(appContext.packageName)
+            setSize(apkFile.length())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+              setInstallReason(PackageManager.INSTALL_REASON_USER)
+            }
+          }
+          val sessionId = packageInstaller.createSession(params)
+          packageInstaller.openSession(sessionId).use { session ->
+            session.openWrite("lumina-keys-update.apk", 0, apkFile.length()).use { out ->
+              apkFile.inputStream().use { input ->
+                input.copyTo(out)
+              }
+              session.fsync(out)
+            }
+            val callbackIntent = Intent(appContext, MainActivity::class.java).apply {
+              action = MainActivity.ACTION_PACKAGE_INSTALL_STATUS
+            }
+            val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+              PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            } else {
+              PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val statusSender = PendingIntent.getActivity(
+              appContext,
+              sessionId,
+              callbackIntent,
+              pendingFlags,
+            )
+            session.commit(statusSender.intentSender)
+          }
+        }
+      } catch (_: Exception) {
+        fallbackViewInstaller(context, apkFile)
+      }
+    }
+  }
+
+  private fun fallbackViewInstaller(context: Context, apkFile: File) {
     try {
       val contentUri = FileProvider.getUriForFile(
         context,
         "${context.packageName}.fileprovider",
         apkFile,
       )
+      val activity = findActivity(context)
       val installIntent = Intent(Intent.ACTION_VIEW).apply {
         setDataAndType(contentUri, "application/vnd.android.package-archive")
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (activity == null) {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
       }
-      context.startActivity(installIntent)
+      (activity ?: context).startActivity(installIntent)
       _statusState.update { it.copy(updateInstallState = UpdateInstallState.ReadyToInstall) }
     } catch (e: Exception) {
       _statusState.update {
@@ -267,6 +421,14 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
           )
         )
       }
+    }
+  }
+
+  private tailrec fun findActivity(context: Context): Activity? {
+    return when (context) {
+      is Activity -> context
+      is ContextWrapper -> findActivity(context.baseContext)
+      else -> null
     }
   }
 

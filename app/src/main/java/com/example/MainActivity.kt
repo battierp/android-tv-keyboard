@@ -1,6 +1,9 @@
 package com.example
 
 import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -20,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -34,21 +38,54 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     val requestMicPermission = intent?.getBooleanExtra(EXTRA_REQUEST_MIC_PERMISSION, false) == true
+    val companionViewModel = ViewModelProvider(this)[CompanionViewModel::class.java]
+    handleInstallStatusIntent(intent, companionViewModel)
 
     setContent {
       LuminaKeysTheme {
         LuminaCompanionApp(
           requestMicPermissionOnLaunch = requestMicPermission,
           onMicRequestCompleted = { finish() },
+          viewModel = companionViewModel,
         )
       }
     }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    val companionViewModel = ViewModelProvider(this)[CompanionViewModel::class.java]
+    handleInstallStatusIntent(intent, companionViewModel)
+  }
+
+  private fun handleInstallStatusIntent(intent: Intent?, viewModel: CompanionViewModel) {
+    if (intent?.action != ACTION_PACKAGE_INSTALL_STATUS) return
+    intent.action = null
+    val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+    val confirmIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+    } else {
+      @Suppress("DEPRECATION")
+      intent.getParcelableExtra(Intent.EXTRA_INTENT)
+    }
+    val statusMessage = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+    viewModel.onPackageInstallStatus(
+      status = status,
+      confirmIntent = confirmIntent,
+      statusMessage = statusMessage,
+      launchConfirmActivity = { promptIntent ->
+        promptIntent.flags = promptIntent.flags and Intent.FLAG_ACTIVITY_NEW_TASK.inv()
+        startActivity(promptIntent)
+      },
+    )
   }
 
   companion object {
     const val EXTRA_START_DESTINATION = "extra_start_destination"
     const val EXTRA_REQUEST_MIC_PERMISSION = "extra_request_mic_permission"
     const val ROUTE_SETTINGS = "settings"
+    const val ACTION_PACKAGE_INSTALL_STATUS = "com.example.ACTION_PACKAGE_INSTALL_STATUS"
   }
 }
 
@@ -108,7 +145,9 @@ fun LuminaCompanionApp(
         onKeyDensitySelected = { viewModel.setKeyDensity(it) },
         onShowSuggestionsChanged = { viewModel.setShowSuggestions(it) },
         onCheckForUpdatesClick = { viewModel.checkForUpdates() },
-        onDownloadAndInstallClick = { apkUrl -> viewModel.downloadAndInstallUpdate(context, apkUrl) },
+        onDownloadAndInstallClick = { apkUrl, tagName ->
+          viewModel.downloadAndInstallUpdate(context, apkUrl, tagName)
+        },
         onGrantInstallPermissionClick = { viewModel.openInstallUnknownAppsSettings(context) },
         onRetryInstallClick = { viewModel.retryPendingInstall(context) },
       )

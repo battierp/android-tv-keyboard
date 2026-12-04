@@ -29,6 +29,8 @@ sealed interface UpdateCheckResult {
 sealed interface UpdateInstallState {
   data object Idle : UpdateInstallState
   data class Downloading(val progress: Float?) : UpdateInstallState
+  data object PreparingInstaller : UpdateInstallState
+  data object DownloadedReady : UpdateInstallState
   data object NeedsInstallPermission : UpdateInstallState
   data object ReadyToInstall : UpdateInstallState
   data class Error(val message: String) : UpdateInstallState

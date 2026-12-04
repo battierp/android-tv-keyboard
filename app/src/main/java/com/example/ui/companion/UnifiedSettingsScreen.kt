@@ -119,7 +119,7 @@ fun UnifiedSettingsScreen(
   onKeyDensitySelected: (KeyDensity) -> Unit,
   onShowSuggestionsChanged: (Boolean) -> Unit,
   onCheckForUpdatesClick: () -> Unit,
-  onDownloadAndInstallClick: (String) -> Unit,
+  onDownloadAndInstallClick: (String, String) -> Unit,
   onGrantInstallPermissionClick: () -> Unit,
   onRetryInstallClick: () -> Unit,
   modifier: Modifier = Modifier,
@@ -729,7 +729,10 @@ fun UnifiedSettingsScreen(
 
           val isChecking = statusState.updateCheckResult is UpdateCheckResult.Checking
           val isDownloading = statusState.updateInstallState is UpdateInstallState.Downloading
+          val isPreparing = statusState.updateInstallState is UpdateInstallState.PreparingInstaller
+          val isBusy = isDownloading || isPreparing
           val release = (statusState.updateCheckResult as? UpdateCheckResult.Success)?.release
+          val isDownloadedForRelease = release != null && statusState.downloadedApkTag == release.tagName
 
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -773,8 +776,12 @@ fun UnifiedSettingsScreen(
               GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
                 Button(
                   onClick = {
-                    if (!isDownloading) {
-                      onDownloadAndInstallClick(release.apkDownloadUrl)
+                    if (!isBusy) {
+                      if (isDownloadedForRelease) {
+                        onRetryInstallClick()
+                      } else {
+                        onDownloadAndInstallClick(release.apkDownloadUrl, release.tagName)
+                      }
                     }
                   },
                   colors = ButtonDefaults.buttonColors(
@@ -792,10 +799,11 @@ fun UnifiedSettingsScreen(
                   )
                   Spacer(modifier = Modifier.width(8.dp))
                   Text(
-                    text = if (isDownloading) {
-                      "Downloading..."
-                    } else {
-                      "${stringResource(R.string.updater_install_button)} (${release.tagName})"
+                    text = when {
+                      isDownloading -> "Downloading..."
+                      isPreparing -> "Opening Installer..."
+                      isDownloadedForRelease -> "Install Update (${release.tagName})"
+                      else -> "${stringResource(R.string.updater_install_button)} (${release.tagName})"
                     },
                     fontWeight = FontWeight.SemiBold,
                   )
@@ -931,6 +939,26 @@ fun UnifiedSettingsScreen(
                 text = installState.message,
                 style = MaterialTheme.typography.bodyMedium,
                 color = StatusWarning,
+              )
+            }
+            UpdateInstallState.PreparingInstaller -> {
+              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LinearProgressIndicator(
+                  color = BrightGold,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                  text = "Preparing package installer...",
+                  style = MaterialTheme.typography.labelSmall,
+                  color = BrightGold,
+                )
+              }
+            }
+            UpdateInstallState.DownloadedReady -> {
+              Text(
+                text = "Update downloaded. Select Install Update above to launch the installer.",
+                style = MaterialTheme.typography.labelSmall,
+                color = BrightGold,
               )
             }
             UpdateInstallState.ReadyToInstall -> {
