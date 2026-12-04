@@ -115,13 +115,11 @@ fun KeyboardOverlayUi(
         .align(Alignment.Center),
       verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-      // Dynamic Suggestion / Status Strip — hidden completely until user types or banner is active
-      val hasSuggestions = settings.showSuggestions && uiState.suggestions.isNotEmpty()
-      val showTopBar = hasSuggestions || uiState.shortcutBannerMessage != null
-      if (showTopBar) {
+      // Static-height Suggestion / Status Strip when enabled so suggestions appearing and
+      // disappearing never shift or resize the keyboard keys below.
+      if (settings.showSuggestions) {
         SuggestionBar(
           uiState = uiState,
-          settings = settings,
           accentColor = accentColor,
           focusedBg = focusedBg,
           onSuggestionClick = { controller.onSuggestionClicked(it) },
@@ -226,18 +224,29 @@ fun KeyboardOverlayUi(
         }
       }
     }
+
+    if (!settings.showSuggestions) {
+      uiState.shortcutBannerMessage?.let { message ->
+        StatusBannerPill(
+          message = message,
+          accentColor = accentColor,
+          modifier = Modifier
+            .align(Alignment.TopCenter)
+            .zIndex(15f),
+        )
+      }
+    }
   }
 }
 
 @Composable
 private fun SuggestionBar(
   uiState: KeyboardUiState,
-  settings: KeyboardSettings,
   accentColor: Color,
   focusedBg: Color,
   onSuggestionClick: (Int) -> Unit,
 ) {
-  val suggestions = if (settings.showSuggestions) uiState.suggestions else emptyList()
+  val suggestions = uiState.suggestions
   val isSuggestionZone = uiState.focusZone == FocusZone.SUGGESTIONS
 
   Row(
@@ -248,69 +257,80 @@ private fun SuggestionBar(
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     if (uiState.shortcutBannerMessage != null) {
-      Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = accentColor.copy(alpha = 0.20f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, accentColor),
-      ) {
-        Text(
-          text = uiState.shortcutBannerMessage,
-          color = accentColor,
-          fontFamily = JetBrainsMonoFontFamily,
-          fontSize = 11.sp,
-          modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-      }
+      StatusBannerPill(
+        message = uiState.shortcutBannerMessage,
+        accentColor = accentColor,
+      )
     }
 
-    if (settings.showSuggestions) {
-      Row(
-        modifier = Modifier.weight(1f),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        suggestions.forEachIndexed { index, word ->
-          val focused = isSuggestionZone && uiState.focusedSuggestionIndex == index
-          val isPrimary = index == 0 && uiState.composingWord.isNotEmpty()
-          Box(
-            modifier = Modifier
-              .weight(1f)
-              .height(29.dp)
-              .clip(RoundedCornerShape(15.dp))
-              .background(
-                when {
-                  focused -> focusedBg
-                  isPrimary -> ObsidianElevated
-                  else -> KeyDefaultSurface
-                }
-              )
-              .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = when {
-                  focused -> accentColor
-                  isPrimary -> accentColor.copy(alpha = 0.45f)
-                  else -> KeyBorderSubtle
-                },
-                shape = RoundedCornerShape(15.dp),
-              )
-              .clickable { onSuggestionClick(index) }
-              .padding(horizontal = 10.dp)
-              .testTag("suggestion_chip_$index"),
-            contentAlignment = Alignment.Center,
-          ) {
-            Text(
-              text = word,
-              color = if (focused || isPrimary) TextPrimary else TextSecondary,
-              fontFamily = PlusJakartaSansFontFamily,
-              fontWeight = if (isPrimary || focused) FontWeight.SemiBold else FontWeight.Medium,
-              fontSize = 13.sp,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
+    Row(
+      modifier = Modifier.weight(1f),
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      suggestions.forEachIndexed { index, word ->
+        val focused = isSuggestionZone && uiState.focusedSuggestionIndex == index
+        val isPrimary = index == 0 && uiState.composingWord.isNotEmpty()
+        Box(
+          modifier = Modifier
+            .weight(1f)
+            .height(29.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .background(
+              when {
+                focused -> focusedBg
+                isPrimary -> ObsidianElevated
+                else -> KeyDefaultSurface
+              }
             )
-          }
+            .border(
+              width = if (focused) 2.dp else 1.dp,
+              color = when {
+                focused -> accentColor
+                isPrimary -> accentColor.copy(alpha = 0.45f)
+                else -> KeyBorderSubtle
+              },
+              shape = RoundedCornerShape(15.dp),
+            )
+            .clickable { onSuggestionClick(index) }
+            .padding(horizontal = 10.dp)
+            .testTag("suggestion_chip_$index"),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = word,
+            color = if (focused || isPrimary) TextPrimary else TextSecondary,
+            fontFamily = PlusJakartaSansFontFamily,
+            fontWeight = if (isPrimary || focused) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 13.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
         }
       }
     }
+  }
+}
+
+@Composable
+private fun StatusBannerPill(
+  message: String,
+  accentColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    shape = RoundedCornerShape(16.dp),
+    color = accentColor.copy(alpha = 0.20f),
+    border = androidx.compose.foundation.BorderStroke(1.dp, accentColor),
+    modifier = modifier,
+  ) {
+    Text(
+      text = message,
+      color = accentColor,
+      fontFamily = JetBrainsMonoFontFamily,
+      fontSize = 11.sp,
+      modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+    )
   }
 }
 
