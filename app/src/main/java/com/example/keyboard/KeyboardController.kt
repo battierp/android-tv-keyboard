@@ -26,6 +26,7 @@ interface TextInputTarget {
   fun dismissKeyboard()
   fun switchSystemKeyboard()
   fun openCompanionSettings()
+  fun startOrStopVoiceInput()
   fun playKeyClickSound()
 }
 
@@ -90,8 +91,15 @@ class KeyboardController(
 
   fun moveFocusUp() {
     val state = _uiState.value
-    if (state.miniPopup != null) {
-      dismissMiniPopup()
+    val popup = state.miniPopup
+    if (popup != null) {
+      if (popup.columns < popup.options.size && popup.selectedIndex >= popup.columns) {
+        _uiState.update {
+          it.copy(miniPopup = popup.copy(selectedIndex = popup.selectedIndex - popup.columns))
+        }
+      } else {
+        dismissMiniPopup()
+      }
       return
     }
     if (state.focusZone == FocusZone.SUGGESTIONS) {
@@ -126,8 +134,16 @@ class KeyboardController(
 
   fun moveFocusDown() {
     val state = _uiState.value
-    if (state.miniPopup != null) {
-      dismissMiniPopup()
+    val popup = state.miniPopup
+    if (popup != null) {
+      val nextIdx = popup.selectedIndex + popup.columns
+      if (popup.columns < popup.options.size && nextIdx < popup.options.size) {
+        _uiState.update {
+          it.copy(miniPopup = popup.copy(selectedIndex = nextIdx))
+        }
+      } else {
+        dismissMiniPopup()
+      }
       return
     }
     if (state.focusZone == FocusZone.SUGGESTIONS) {
@@ -272,6 +288,7 @@ class KeyboardController(
                   anchorRow = row,
                   anchorCol = col,
                   options = action.popupAlternates,
+                  columns = action.popupAlternates.size.coerceAtLeast(1),
                   selectedIndex = 0,
                 ),
               )
@@ -341,7 +358,7 @@ class KeyboardController(
       longPressTriggeredForCurrentPress = false
       return
     }
-    triggerKeyAction(key)
+    triggerKeyAction(key, row, col)
   }
 
   fun cancelPress() {
@@ -394,6 +411,47 @@ class KeyboardController(
     applySuggestion(word)
   }
 
+  fun onVoiceInputClicked() {
+    playClickIfEnabled()
+    target?.startOrStopVoiceInput()
+  }
+
+  fun setVoiceListening(listening: Boolean) {
+    _uiState.update {
+      it.copy(
+        isVoiceListening = listening,
+        shortcutBannerMessage = if (listening) "Listening..." else null,
+      )
+    }
+  }
+
+  fun commitVoiceResult(rawText: String) {
+    val activeTarget = target
+    val spoken = rawText.trim()
+    if (spoken.isEmpty() || activeTarget == null) {
+      setVoiceListening(false)
+      return
+    }
+    activeTarget.finishComposingText()
+    val before = activeTarget.getTextBeforeCursor(2)
+    val needsLeadingSpace = before.isNotEmpty() && !before.last().isWhitespace()
+    val toCommit = if (needsLeadingSpace) " $spoken" else spoken
+    activeTarget.commitText(toCommit)
+    _uiState.update {
+      it.copy(
+        isVoiceListening = false,
+        composingWord = "",
+        shortcutBannerMessage = null,
+      )
+    }
+    syncComposingFromTarget()
+  }
+
+  fun showVoiceMessage(message: String) {
+    _uiState.update { it.copy(isVoiceListening = false) }
+    showShortcutMessage(message)
+  }
+
   fun onSwitchImeClicked() {
     playClickIfEnabled()
     target?.switchSystemKeyboard()
@@ -408,12 +466,13 @@ class KeyboardController(
     val suggestionCount = if (settings.showSuggestions) _uiState.value.suggestions.size else 0
     when {
       index < suggestionCount -> onSuggestionClicked(index)
-      index == suggestionCount -> onSwitchImeClicked()
-      index == suggestionCount + 1 -> onSettingsClicked()
+      index == suggestionCount -> onVoiceInputClicked()
+      index == suggestionCount + 1 -> onSwitchImeClicked()
+      index == suggestionCount + 2 -> onSettingsClicked()
     }
   }
 
-  private fun triggerKeyAction(key: KeySpec) {
+  private fun triggerKeyAction(key: KeySpec, row: Int, col: Int) {
     playClickIfEnabled()
     when (val action = key.action) {
       is KeyAction.Character -> {
@@ -422,6 +481,24 @@ class KeyboardController(
           ShiftState.SHIFT, ShiftState.CAPS_LOCK -> action.upper
         }
         commitCharacter(text)
+      }
+      is KeyAction.SymbolPicker -> {
+        _uiState.update { state ->
+          val alreadyOpenForKey = state.miniPopup?.anchorRow == row && state.miniPopup.anchorCol == col
+          state.copy(
+            miniPopup = if (alreadyOpenForKey) {
+              null
+            } else {
+              MiniPopupState(
+                anchorRow = row,
+                anchorCol = col,
+                options = action.options,
+                columns = action.columns.coerceAtLeast(1),
+                selectedIndex = 0,
+              )
+            },
+          )
+        }
       }
       KeyAction.CaseToggle -> cycleShiftState()
       KeyAction.Backspace -> performBackspace()
@@ -636,7 +713,7 @@ class KeyboardController(
 
   private fun topBarItemCount(): Int {
     val suggestionCount = if (settings.showSuggestions) _uiState.value.suggestions.size else 0
-    return suggestionCount + 2 // Switch IME + Settings utility buttons
+    return suggestionCount + 3 // Voice Mic + Switch IME + Settings utility buttons
   }
 
   private fun normalizedCenterX(rowIdx: Int, colIdx: Int): Float {

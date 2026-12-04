@@ -1,14 +1,21 @@
 package com.example.ime
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.inputmethodservice.InputMethodService
 import android.media.AudioManager
 import android.os.Build
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -41,6 +48,8 @@ class TvKeyboardService : InputMethodService() {
   private val settingsState = MutableStateFlow(KeyboardSettings())
   private var audioManager: AudioManager? = null
   private var currentEditorInfo: EditorInfo? = null
+  private var speechRecognizer: SpeechRecognizer? = null
+  private var isListeningVoice = false
 
   override fun onCreate() {
     super.onCreate()
@@ -99,6 +108,7 @@ class TvKeyboardService : InputMethodService() {
   }
 
   override fun onFinishInputView(finishingInput: Boolean) {
+    stopVoiceRecognition(resetUi = true)
     controller.cancelPress()
     controller.dismissMiniPopup()
     lifecycleOwner.onStop()
@@ -106,6 +116,9 @@ class TvKeyboardService : InputMethodService() {
   }
 
   override fun onDestroy() {
+    stopVoiceRecognition(resetUi = false)
+    speechRecognizer?.destroy()
+    speechRecognizer = null
     controller.cancelPress()
     lifecycleOwner.onDestroy()
     serviceScope.cancel()
@@ -287,8 +300,111 @@ class TvKeyboardService : InputMethodService() {
       requestHideSelf(0)
     }
 
+    override fun startOrStopVoiceInput() {
+      if (isListeningVoice) {
+        stopVoiceRecognition(resetUi = true)
+        return
+      }
+      val hasMicPermission = ContextCompat.checkSelfPermission(
+        this@TvKeyboardService,
+        Manifest.permission.RECORD_AUDIO,
+      ) == PackageManager.PERMISSION_GRANTED
+      if (!hasMicPermission) {
+        controller.showVoiceMessage("Allow microphone permission")
+        val intent = Intent(this@TvKeyboardService, MainActivity::class.java).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          putExtra(MainActivity.EXTRA_REQUEST_MIC_PERMISSION, true)
+        }
+        startActivity(intent)
+        requestHideSelf(0)
+        return
+      }
+      startVoiceRecognition()
+    }
+
     override fun playKeyClickSound() {
       audioManager?.playSoundEffect(AudioManager.FX_KEY_CLICK, 0.45f)
+    }
+  }
+
+  private fun startVoiceRecognition() {
+    if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+      controller.showVoiceMessage("Voice input unavailable on this device")
+      return
+    }
+    try {
+      val recognizer = speechRecognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also {
+        speechRecognizer = it
+      }
+      recognizer.setRecognitionListener(object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {
+          isListeningVoice = true
+          controller.setVoiceListening(true)
+        }
+
+        override fun onBeginningOfSpeech() {
+          isListeningVoice = true
+          controller.setVoiceListening(true)
+        }
+
+        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onBufferReceived(buffer: ByteArray?) = Unit
+
+        override fun onEndOfSpeech() {
+          controller.setVoiceListening(false)
+        }
+
+        override fun onError(error: Int) {
+          isListeningVoice = false
+          val msg = when (error) {
+            SpeechRecognizer.ERROR_NO_MATCH,
+            SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected"
+            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Mic permission required"
+            SpeechRecognizer.ERROR_NETWORK,
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Voice network error"
+            SpeechRecognizer.ERROR_AUDIO -> "Microphone audio error"
+            else -> "Voice input stopped"
+          }
+          controller.showVoiceMessage(msg)
+        }
+
+        override fun onResults(results: Bundle?) {
+          isListeningVoice = false
+          val recognized = results
+            ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            ?.firstOrNull()
+            .orEmpty()
+          if (recognized.isNotBlank()) {
+            controller.commitVoiceResult(recognized)
+          } else {
+            controller.showVoiceMessage("No speech detected")
+          }
+        }
+
+        override fun onPartialResults(partialResults: Bundle?) = Unit
+        override fun onEvent(eventType: Int, params: Bundle?) = Unit
+      })
+
+      val recognizerIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+      }
+      isListeningVoice = true
+      controller.setVoiceListening(true)
+      recognizer.startListening(recognizerIntent)
+    } catch (_: Exception) {
+      isListeningVoice = false
+      controller.showVoiceMessage("Unable to start voice input")
+    }
+  }
+
+  private fun stopVoiceRecognition(resetUi: Boolean) {
+    isListeningVoice = false
+    runCatching { speechRecognizer?.cancel() }
+    if (resetUi) {
+      controller.setVoiceListening(false)
     }
   }
 }

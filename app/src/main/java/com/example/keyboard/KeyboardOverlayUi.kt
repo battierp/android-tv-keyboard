@@ -37,8 +37,10 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardCapslock
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
@@ -74,6 +76,7 @@ import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.ObsidianElevated
 import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.SpaceGroteskFontFamily
+import com.example.ui.theme.StatusWarning
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -112,13 +115,14 @@ fun KeyboardOverlayUi(
         .align(Alignment.Center),
       verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-      // Top Suggestion + Quick Utility Strip (34.dp height = 80% of 42.dp)
+      // Top Suggestion + Voice + Quick Utility Strip (34.dp height = 80% of 42.dp)
       SuggestionAndUtilityBar(
         uiState = uiState,
         settings = settings,
         accentColor = accentColor,
         focusedBg = focusedBg,
         onSuggestionClick = { controller.onSuggestionClicked(it) },
+        onVoiceClick = { controller.onVoiceInputClicked() },
         onSwitchImeClick = { controller.onSwitchImeClicked() },
         onSettingsClick = { controller.onSettingsClicked() },
       )
@@ -194,12 +198,14 @@ fun KeyboardOverlayUi(
                 for (i in 0 until popup.anchorCol) {
                   weightBefore += anchorRowKeys[i].weight
                 }
+                val cols = popup.columns.coerceAtLeast(1)
+                val popupRows = ((popup.options.size + cols - 1) / cols).coerceAtLeast(1)
                 val centerFrac = (weightBefore + anchorRowKeys[popup.anchorCol].weight / 2f) / totalWeight
-                val popupEstWidthPx = with(density) { (popup.options.size * 50 + 18).dp.toPx() }
+                val popupEstWidthPx = with(density) { (cols * 43 + 12).dp.toPx() }
                 val rawX = (centerFrac * gridWidthPx - popupEstWidthPx / 2f)
                   .coerceIn(0f, (gridWidthPx - popupEstWidthPx).coerceAtLeast(0f))
                 val rowTopPx = popup.anchorRow * (keyHeightPx + rowGapPx)
-                val popupHeightPx = with(density) { 48.dp.toPx() }
+                val popupHeightPx = with(density) { (popupRows * 43 + 10).dp.toPx() }
                 val rawY = (rowTopPx - popupHeightPx - with(density) { 5.dp.toPx() })
                   .coerceAtLeast(with(density) { (-48).dp.toPx() })
                 IntOffset(rawX.roundToInt(), rawY.roundToInt())
@@ -232,6 +238,7 @@ private fun SuggestionAndUtilityBar(
   accentColor: Color,
   focusedBg: Color,
   onSuggestionClick: (Int) -> Unit,
+  onVoiceClick: () -> Unit,
   onSwitchImeClick: () -> Unit,
   onSettingsClick: () -> Unit,
 ) {
@@ -317,8 +324,48 @@ private fun SuggestionAndUtilityBar(
       }
     }
 
-    val switchIdx = suggestions.size
-    val settingsIdx = suggestions.size + 1
+    val voiceIdx = suggestions.size
+    val switchIdx = suggestions.size + 1
+    val settingsIdx = suggestions.size + 2
+    val isVoiceFocused = isSuggestionZone && uiState.focusedSuggestionIndex == voiceIdx
+    val isVoiceActive = uiState.isVoiceListening
+
+    // Microphone voice input button between word suggestions and the 2 right-side settings buttons
+    Box(
+      modifier = Modifier
+        .size(30.dp)
+        .clip(CircleShape)
+        .background(
+          when {
+            isVoiceActive -> StatusWarning.copy(alpha = 0.28f)
+            isVoiceFocused -> focusedBg
+            else -> KeySpecialSurface
+          }
+        )
+        .border(
+          width = if (isVoiceFocused || isVoiceActive) 2.dp else 1.dp,
+          color = when {
+            isVoiceActive -> StatusWarning
+            isVoiceFocused -> accentColor
+            else -> KeyBorderSubtle
+          },
+          shape = CircleShape,
+        )
+        .clickable(onClick = onVoiceClick)
+        .testTag("ime_voice_button"),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        imageVector = if (isVoiceActive) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
+        contentDescription = stringResource(R.string.cd_voice_input),
+        tint = when {
+          isVoiceActive -> StatusWarning
+          isVoiceFocused -> accentColor
+          else -> TextPrimary
+        },
+        modifier = Modifier.size(17.dp),
+      )
+    }
 
     Row(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -494,7 +541,18 @@ private fun KeyboardKeycap(
             color = TextPrimary,
             fontFamily = SpaceGroteskFontFamily,
             fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
-            fontSize = if (hasTopNumberPreview) 16.sp else 17.sp,
+            fontSize = if (hasTopNumberPreview) 21.sp else 22.sp,
+            lineHeight = 23.sp,
+            maxLines = 1,
+          )
+        }
+        is KeyAction.SymbolPicker -> {
+          Text(
+            text = keySpec.primaryLabel,
+            color = if (isFocused) accentColor else TextPrimary,
+            fontFamily = JetBrainsMonoFontFamily,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
             maxLines = 1,
           )
         }
@@ -606,6 +664,9 @@ private fun MiniPopupOverlay(
   focusedBg: Color,
   onSelect: (Int) -> Unit,
 ) {
+  val cols = popup.columns.coerceAtLeast(1)
+  val rows = popup.options.chunked(cols)
+
   Surface(
     shape = RoundedCornerShape(12.dp),
     color = Color(0xF5151D2B),
@@ -613,34 +674,41 @@ private fun MiniPopupOverlay(
     border = androidx.compose.foundation.BorderStroke(1.5.dp, accentColor),
     modifier = Modifier.testTag("mini_popup_overlay"),
   ) {
-    Row(
+    Column(
       modifier = Modifier.padding(5.dp),
-      horizontalArrangement = Arrangement.spacedBy(5.dp),
-      verticalAlignment = Alignment.CenterVertically,
+      verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-      popup.options.forEachIndexed { idx, symbol ->
-        val selected = idx == popup.selectedIndex
-        Box(
-          modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) focusedBg else KeyDefaultSurface)
-            .border(
-              width = if (selected) 2.dp else 1.dp,
-              color = if (selected) accentColor else KeyBorderSubtle,
-              shape = RoundedCornerShape(8.dp),
-            )
-            .clickable { onSelect(idx) }
-            .testTag("mini_popup_option_$idx"),
-          contentAlignment = Alignment.Center,
+      rows.forEachIndexed { rowIndex, rowOptions ->
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(5.dp),
+          verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text(
-            text = symbol,
-            color = if (selected) TextPrimary else TextSecondary,
-            fontFamily = SpaceGroteskFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 17.sp,
-          )
+          rowOptions.forEachIndexed { colIndex, symbol ->
+            val flatIndex = rowIndex * cols + colIndex
+            val selected = flatIndex == popup.selectedIndex
+            Box(
+              modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (selected) focusedBg else KeyDefaultSurface)
+                .border(
+                  width = if (selected) 2.dp else 1.dp,
+                  color = if (selected) accentColor else KeyBorderSubtle,
+                  shape = RoundedCornerShape(8.dp),
+                )
+                .clickable { onSelect(flatIndex) }
+                .testTag("mini_popup_option_$flatIndex"),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = symbol,
+                color = if (selected) TextPrimary else TextSecondary,
+                fontFamily = SpaceGroteskFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+              )
+            }
+          }
         }
       }
     }

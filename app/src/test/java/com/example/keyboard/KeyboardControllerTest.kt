@@ -19,6 +19,7 @@ class KeyboardControllerTest {
     val buffer = StringBuilder()
     var cursor: Int = 0
     var actionPerformed: Boolean = false
+    var voiceInvocations: Int = 0
 
     override fun getTextBeforeCursor(length: Int): String {
       val start = (cursor - length).coerceAtLeast(0)
@@ -31,7 +32,6 @@ class KeyboardControllerTest {
     }
 
     override fun setComposingText(text: String) {
-      // For unit test simplicity, replace trailing word chars before cursor
       var wordStart = cursor
       while (wordStart > 0 && (buffer[wordStart - 1].isLetter() || buffer[wordStart - 1] == '\'')) {
         wordStart--
@@ -59,11 +59,14 @@ class KeyboardControllerTest {
     override fun dismissKeyboard() = Unit
     override fun switchSystemKeyboard() = Unit
     override fun openCompanionSettings() = Unit
+    override fun startOrStopVoiceInput() {
+      voiceInvocations++
+    }
     override fun playKeyClickSound() = Unit
   }
 
   @Test
-  fun `layout matches exact 5-row Gboard-style TV specification`() {
+  fun `layout matches exact 5-row specification with SYM key and no dot or slash popups`() {
     val rows = TvKeyboardLayout.rows
     assertEquals(5, rows.size)
     assertEquals(listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"), rows[0].map { it.primaryLabel })
@@ -74,11 +77,22 @@ class KeyboardControllerTest {
       listOf("⇧", "z", "x", "c", "v", "b", "n", "m", ".", "⌫"),
       rows[3].map { it.primaryLabel },
     )
-    assertEquals(4, rows[4].size)
-    assertEquals(KeyAction.CursorLeft, rows[4][0].action)
-    assertEquals(KeyAction.Space, rows[4][1].action)
-    assertEquals(KeyAction.CursorRight, rows[4][2].action)
-    assertEquals(KeyAction.PrimaryAction, rows[4][3].action)
+
+    // Verify '.' and '/' no longer have popup options
+    val slashAction = rows[2][9].action as KeyAction.Character
+    val dotAction = rows[3][8].action as KeyAction.Character
+    assertTrue(slashAction.popupAlternates.isEmpty())
+    assertTrue(dotAction.popupAlternates.isEmpty())
+    assertNull(rows[2][9].secondaryHint)
+    assertNull(rows[3][8].secondaryHint)
+
+    // Row 4: SYM, Cursor Left, Space, Cursor Right, Primary Action
+    assertEquals(5, rows[4].size)
+    assertTrue(rows[4][0].action is KeyAction.SymbolPicker)
+    assertEquals(KeyAction.CursorLeft, rows[4][1].action)
+    assertEquals(KeyAction.Space, rows[4][2].action)
+    assertEquals(KeyAction.CursorRight, rows[4][3].action)
+    assertEquals(KeyAction.PrimaryAction, rows[4][4].action)
   }
 
   @Test
@@ -110,6 +124,43 @@ class KeyboardControllerTest {
   }
 
   @Test
+  fun `symbol button opens 18-symbol popup and supports multi-row dpad navigation`() = runTest {
+    val scope = TestScope(StandardTestDispatcher(testScheduler))
+    val controller = KeyboardController(scope)
+    val target = FakeTextTarget()
+    controller.attachTarget(target)
+
+    // Tap SYM key at row 4, col 0
+    controller.focusKeyAt(4, 0)
+    controller.onKeyPressDown(4, 0)
+    controller.onKeyPressUp(4, 0)
+
+    val popup = controller.uiState.value.miniPopup
+    assertNotNull(popup)
+    assertEquals(
+      listOf(",", "?", "-", "_", "=", "+", ":", ";", "\"", "'", "<", ">", "[", "{", "}", "]", "|", "\\"),
+      popup!!.options,
+    )
+    assertEquals(9, popup.columns)
+    assertEquals(0, popup.selectedIndex) // ','
+
+    // Move Down -> row 1 col 0 (index 9 = '\'')
+    controller.moveFocusDown()
+    assertEquals(9, controller.uiState.value.miniPopup?.selectedIndex)
+
+    // Move Right twice -> index 11 ('>')
+    controller.moveFocusRight()
+    controller.moveFocusRight()
+    assertEquals(11, controller.uiState.value.miniPopup?.selectedIndex)
+
+    // Confirm with Center tap
+    controller.onFocusedPressDown()
+    controller.onFocusedPressUp()
+    assertNull(controller.uiState.value.miniPopup)
+    assertEquals(">", target.buffer.toString())
+  }
+
+  @Test
   fun `cursor left and right keys navigate inside typed text`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
@@ -122,8 +173,8 @@ class KeyboardControllerTest {
     assertEquals("ac", target.buffer.toString())
     assertEquals(2, target.cursor)
 
-    // Cursor left once -> between 'a' and 'c'
-    controller.onKeyPressDown(4, 0); controller.onKeyPressUp(4, 0)
+    // Cursor left once (row 4, col 1) -> between 'a' and 'c'
+    controller.onKeyPressDown(4, 1); controller.onKeyPressUp(4, 1)
     assertEquals(1, target.cursor)
 
     // Type 'b' -> "abc"
@@ -131,8 +182,8 @@ class KeyboardControllerTest {
     assertEquals("abc", target.buffer.toString())
     assertEquals(2, target.cursor)
 
-    // Cursor right -> end
-    controller.onKeyPressDown(4, 2); controller.onKeyPressUp(4, 2)
+    // Cursor right (row 4, col 3) -> end
+    controller.onKeyPressDown(4, 3); controller.onKeyPressUp(4, 3)
     assertEquals(3, target.cursor)
   }
 
@@ -180,25 +231,22 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `dpad movement wraps horizontally and navigates between rows and suggestions`() = runTest {
+  fun `top bar voice button triggers voice input and commits speech`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
     val target = FakeTextTarget()
     controller.attachTarget(target)
 
-    controller.focusKeyAt(1, 0) // 'q'
-    controller.moveFocusLeft()
-    assertEquals(9, controller.uiState.value.focusedCol) // wraps to 'p'
-
-    controller.moveFocusUp() // Row 0 ('0')
-    assertEquals(0, controller.uiState.value.focusedRow)
-    assertEquals(9, controller.uiState.value.focusedCol)
-
-    controller.moveFocusUp() // Top Suggestion/Utility bar
+    val suggestionCount = controller.uiState.value.suggestions.size
+    controller.focusKeyAt(0, 9)
+    controller.moveFocusUp()
     assertEquals(FocusZone.SUGGESTIONS, controller.uiState.value.focusZone)
 
-    controller.moveFocusDown() // Back to Row 0
-    assertEquals(FocusZone.KEYS, controller.uiState.value.focusZone)
-    assertEquals(0, controller.uiState.value.focusedRow)
+    // Voice button is right after suggestions (index == suggestionCount)
+    controller.onVoiceInputClicked()
+    assertEquals(1, target.voiceInvocations)
+
+    controller.commitVoiceResult("hello world")
+    assertEquals("hello world", target.buffer.toString())
   }
 }

@@ -29,6 +29,10 @@ sealed interface KeyAction {
 
   data object CaseToggle : KeyAction
   data object Backspace : KeyAction
+  data class SymbolPicker(
+    val options: List<String>,
+    val columns: Int = 9,
+  ) : KeyAction
   data object CursorLeft : KeyAction
   data object Space : KeyAction
   data object CursorRight : KeyAction
@@ -48,6 +52,7 @@ data class MiniPopupState(
   val anchorRow: Int,
   val anchorCol: Int,
   val options: List<String>,
+  val columns: Int = options.size.coerceAtLeast(1),
   val selectedIndex: Int = 0,
 )
 
@@ -63,9 +68,15 @@ data class KeyboardUiState(
   val miniPopup: MiniPopupState? = null,
   val activePressedKeyId: String? = null,
   val shortcutBannerMessage: String? = null,
+  val isVoiceListening: Boolean = false,
 )
 
 object TvKeyboardLayout {
+  val EXTRA_SYMBOLS: List<String> = listOf(
+    ",", "?", "-", "_", "=", "+", ":", ";", "\"",
+    "'", "<", ">", "[", "{", "}", "]", "|", "\\",
+  )
+
   val rows: List<List<KeySpec>> = listOf(
     // Row 0: 1 2 3 4 5 6 7 8 9 0 (hold for ! @ # $ % ^ & * ( ))
     listOf(
@@ -87,11 +98,9 @@ object TvKeyboardLayout {
       KeySpec(
         id = "key_slash",
         primaryLabel = "/",
-        secondaryHint = "?",
         action = KeyAction.Character(
           lower = "/",
           upper = "/",
-          popupAlternates = listOf("?", "\\", ":", "-", "/"),
         ),
       )
     ),
@@ -107,11 +116,9 @@ object TvKeyboardLayout {
       KeySpec(
         id = "key_dot",
         primaryLabel = ".",
-        secondaryHint = ",",
         action = KeyAction.Character(
           lower = ".",
           upper = ".",
-          popupAlternates = listOf(",", "?", "!", "-", "_", "@", "."),
         ),
       ),
       KeySpec(
@@ -121,33 +128,40 @@ object TvKeyboardLayout {
         action = KeyAction.Backspace,
       ),
     ),
-    // Row 4: Cursor Left, Space Bar, Cursor Right, Search / Enter
+    // Row 4: Symbols, Cursor Left, Space Bar, Cursor Right, Search / Enter
     listOf(
+      KeySpec(
+        id = "key_symbols",
+        primaryLabel = "SYM",
+        weight = 1.3f,
+        isSpecial = true,
+        action = KeyAction.SymbolPicker(options = EXTRA_SYMBOLS, columns = 9),
+      ),
       KeySpec(
         id = "key_cursor_left",
         primaryLabel = "◀",
-        weight = 1.4f,
+        weight = 1.2f,
         isSpecial = true,
         action = KeyAction.CursorLeft,
       ),
       KeySpec(
         id = "key_space",
         primaryLabel = "Space",
-        weight = 4.6f,
+        weight = 4.1f,
         isSpecial = false,
         action = KeyAction.Space,
       ),
       KeySpec(
         id = "key_cursor_right",
         primaryLabel = "▶",
-        weight = 1.4f,
+        weight = 1.2f,
         isSpecial = true,
         action = KeyAction.CursorRight,
       ),
       KeySpec(
         id = "key_action",
         primaryLabel = "Search",
-        weight = 2.6f,
+        weight = 2.2f,
         isSpecial = true,
         action = KeyAction.PrimaryAction,
       ),

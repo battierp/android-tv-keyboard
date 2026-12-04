@@ -654,7 +654,7 @@ fun UnifiedSettingsScreen(
         }
       }
 
-      // Automatic GitHub Releases Updater Card (no manual URL box)
+      // Automatic GitHub Releases Updater Card
       Card(
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = ObsidianSurface),
@@ -666,66 +666,39 @@ fun UnifiedSettingsScreen(
           verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
           Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            Row(
-              modifier = Modifier.weight(1f),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.SystemUpdate,
-                contentDescription = null,
-                tint = BrightGold,
-              )
-              Column {
-                Text(
-                  text = stringResource(R.string.updater_card_title),
-                  style = MaterialTheme.typography.titleLarge,
-                  color = TextPrimary,
-                )
-                Text(
-                  text = stringResource(R.string.updater_card_desc),
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = TextSecondary,
-                )
-              }
-            }
-            Surface(
-              shape = CircleShape,
-              color = ObsidianElevated,
-              border = BorderStroke(1.dp, ObsidianCardBorder),
-            ) {
+            Icon(
+              imageVector = Icons.Rounded.SystemUpdate,
+              contentDescription = null,
+              tint = BrightGold,
+            )
+            Column {
               Text(
-                text = "Installed: v${BuildConfig.VERSION_NAME} (b${BuildConfig.VERSION_CODE})",
-                color = BrightGold,
-                fontFamily = JetBrainsMonoFontFamily,
-                style = MaterialTheme.typography.labelSmall,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                text = stringResource(R.string.updater_card_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = TextPrimary,
+              )
+              Text(
+                text = "Current version: v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = TextSecondary,
               )
             }
           }
 
-          if (BuildConfig.GITHUB_REPO.isBlank()) {
-            Text(
-              text = stringResource(R.string.updater_unlinked_notice),
-              style = MaterialTheme.typography.bodyMedium,
-              color = TextSecondary,
-            )
-          } else {
-            Text(
-              text = "Repository: ${BuildConfig.GITHUB_REPO}",
-              style = MaterialTheme.typography.labelSmall,
-              color = TextMuted,
-            )
+          val isChecking = statusState.updateCheckResult is UpdateCheckResult.Checking
+          val isDownloading = statusState.updateInstallState is UpdateInstallState.Downloading
+          val release = (statusState.updateCheckResult as? UpdateCheckResult.Success)?.release
 
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
             GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
               Button(
                 onClick = onCheckForUpdatesClick,
-                enabled = statusState.updateCheckResult !is UpdateCheckResult.Checking &&
-                  statusState.updateInstallState !is UpdateInstallState.Downloading,
                 colors = ButtonDefaults.buttonColors(
                   containerColor = accentColor,
                   contentColor = ObsidianDeep,
@@ -734,14 +707,14 @@ fun UnifiedSettingsScreen(
                   .minimumInteractiveComponentSize()
                   .testTag("check_updates_button"),
               ) {
-                if (statusState.updateCheckResult is UpdateCheckResult.Checking) {
+                if (isChecking) {
                   CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
                     color = ObsidianDeep,
                   )
                   Spacer(modifier = Modifier.width(8.dp))
-                  Text("Checking GitHub...", fontWeight = FontWeight.SemiBold)
+                  Text("Checking...", fontWeight = FontWeight.SemiBold)
                 } else {
                   Icon(
                     imageVector = Icons.Rounded.CloudDownload,
@@ -756,208 +729,179 @@ fun UnifiedSettingsScreen(
                 }
               }
             }
-          }
 
-          when (val result = statusState.updateCheckResult) {
-            UpdateCheckResult.Idle,
-            UpdateCheckResult.Checking -> Unit
-            is UpdateCheckResult.Error -> {
-              if (BuildConfig.GITHUB_REPO.isNotBlank()) {
-                Surface(
-                  shape = RoundedCornerShape(12.dp),
-                  color = StatusWarning.copy(alpha = 0.14f),
-                  border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.5f)),
+            if (release != null && release.isNewerThanCurrent && release.apkDownloadUrl != null) {
+              GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
+                Button(
+                  onClick = {
+                    if (!isDownloading) {
+                      onDownloadAndInstallClick(release.apkDownloadUrl)
+                    }
+                  },
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = BrightGold,
+                    contentColor = ObsidianDeep,
+                  ),
+                  modifier = focusModifier
+                    .minimumInteractiveComponentSize()
+                    .testTag("download_and_install_button"),
                 ) {
+                  Icon(
+                    imageVector = Icons.Rounded.InstallMobile,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Spacer(modifier = Modifier.width(8.dp))
                   Text(
-                    text = result.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextPrimary,
-                    modifier = Modifier
-                      .fillMaxWidth()
-                      .padding(12.dp),
+                    text = if (isDownloading) {
+                      "Downloading..."
+                    } else {
+                      "${stringResource(R.string.updater_install_button)} (${release.tagName})"
+                    },
+                    fontWeight = FontWeight.SemiBold,
                   )
                 }
               }
             }
-            is UpdateCheckResult.Success -> {
-              val release = result.release
-              Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = ObsidianElevated,
-                border = BorderStroke(
-                  width = 1.dp,
-                  color = if (release.isNewerThanCurrent) BrightGold else StatusSuccess.copy(alpha = 0.55f),
-                ),
-              ) {
-                Column(
-                  modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                  verticalArrangement = Arrangement.spacedBy(10.dp),
+
+            when (val result = statusState.updateCheckResult) {
+              UpdateCheckResult.Idle,
+              UpdateCheckResult.Checking -> Unit
+              is UpdateCheckResult.Error -> {
+                Text(
+                  text = result.message,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = StatusWarning,
+                  modifier = Modifier.align(Alignment.CenterVertically),
+                )
+              }
+              is UpdateCheckResult.Success -> {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  modifier = Modifier.align(Alignment.CenterVertically),
                 ) {
-                  Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                  ) {
-                    Icon(
-                      imageVector = if (release.isNewerThanCurrent) {
-                        Icons.Rounded.SystemUpdate
+                  Icon(
+                    imageVector = if (result.release.isNewerThanCurrent) {
+                      Icons.Rounded.SystemUpdate
+                    } else {
+                      Icons.Rounded.CheckCircle
+                    },
+                    contentDescription = null,
+                    tint = if (result.release.isNewerThanCurrent) BrightGold else StatusSuccess,
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Text(
+                    text = if (result.release.isNewerThanCurrent) {
+                      if (result.release.apkDownloadUrl != null) {
+                        "Update available (${result.release.tagName})"
                       } else {
-                        Icons.Rounded.CheckCircle
-                      },
-                      contentDescription = null,
-                      tint = if (release.isNewerThanCurrent) BrightGold else StatusSuccess,
-                    )
-                    Text(
-                      text = if (release.isNewerThanCurrent) {
-                        "Update available: ${release.releaseName} (${release.tagName})"
-                      } else {
-                        "Up to date — Installed v${BuildConfig.VERSION_NAME} matches GitHub ${release.tagName}"
-                      },
-                      style = MaterialTheme.typography.titleMedium,
-                      color = TextPrimary,
-                    )
-                  }
-                  if (release.releaseNotes.isNotBlank()) {
-                    Text(
-                      text = release.releaseNotes,
-                      style = MaterialTheme.typography.bodyMedium,
-                      color = TextSecondary,
-                    )
-                  }
-
-                  when (val installState = statusState.updateInstallState) {
-                    is UpdateInstallState.Downloading -> {
-                      val pct = installState.progress
-                      Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (pct != null) {
-                          LinearProgressIndicator(
-                            progress = { pct },
-                            color = BrightGold,
-                            modifier = Modifier.fillMaxWidth(),
-                          )
-                          Text(
-                            text = "Downloading APK (${(pct * 100).toInt()}%)...",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrightGold,
-                          )
-                        } else {
-                          LinearProgressIndicator(
-                            color = BrightGold,
-                            modifier = Modifier.fillMaxWidth(),
-                          )
-                          Text(
-                            text = "Downloading APK...",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = BrightGold,
-                          )
-                        }
-                      }
-                    }
-                    UpdateInstallState.NeedsInstallPermission -> {
-                      Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = StatusWarning.copy(alpha = 0.14f),
-                        border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.5f)),
-                      ) {
-                        Column(
-                          modifier = Modifier.padding(12.dp),
-                          verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                          Text(
-                            text = "Allow \"Install unknown apps\" for Lumina Keys to install the downloaded update in-app.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextPrimary,
-                          )
-                          Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
-                              Button(
-                                onClick = onGrantInstallPermissionClick,
-                                colors = ButtonDefaults.buttonColors(
-                                  containerColor = StatusWarning,
-                                  contentColor = ObsidianDeep,
-                                ),
-                                modifier = focusModifier
-                                  .minimumInteractiveComponentSize()
-                                  .testTag("grant_install_permission_button"),
-                              ) {
-                                Icon(
-                                  imageVector = Icons.Rounded.Security,
-                                  contentDescription = null,
-                                  modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Allow App Installs", fontWeight = FontWeight.SemiBold)
-                              }
-                            }
-                            GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
-                              OutlinedButton(
-                                onClick = onRetryInstallClick,
-                                modifier = focusModifier
-                                  .minimumInteractiveComponentSize()
-                                  .testTag("retry_install_button"),
-                              ) {
-                                Text("Install Now")
-                              }
-                            }
-                          }
-                        }
-                      }
-                    }
-                    is UpdateInstallState.Error -> {
-                      Text(
-                        text = installState.message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = StatusWarning,
-                      )
-                    }
-                    UpdateInstallState.ReadyToInstall -> {
-                      Text(
-                        text = "Package installer launched. Confirm Install to upgrade in place.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = StatusSuccess,
-                      )
-                    }
-                    UpdateInstallState.Idle -> Unit
-                  }
-
-                  if (release.isNewerThanCurrent) {
-                    if (release.apkDownloadUrl != null) {
-                      GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
-                        Button(
-                          onClick = { onDownloadAndInstallClick(release.apkDownloadUrl) },
-                          enabled = statusState.updateInstallState !is UpdateInstallState.Downloading,
-                          colors = ButtonDefaults.buttonColors(
-                            containerColor = BrightGold,
-                            contentColor = ObsidianDeep,
-                          ),
-                          modifier = focusModifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("download_and_install_button"),
-                        ) {
-                          Icon(
-                            imageVector = Icons.Rounded.InstallMobile,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                          )
-                          Spacer(modifier = Modifier.width(8.dp))
-                          Text(
-                            text = "${stringResource(R.string.updater_install_button)} (${release.tagName})",
-                            fontWeight = FontWeight.SemiBold,
-                          )
-                        }
+                        "Update available (${result.release.tagName} — no APK attached)"
                       }
                     } else {
-                      Text(
-                        text = "Release ${release.tagName} does not have an APK asset attached yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = StatusWarning,
-                      )
+                      "Up to date (${result.release.tagName})"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (result.release.isNewerThanCurrent) BrightGold else StatusSuccess,
+                  )
+                }
+              }
+            }
+          }
+
+          when (val installState = statusState.updateInstallState) {
+            is UpdateInstallState.Downloading -> {
+              val pct = installState.progress
+              Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (pct != null) {
+                  LinearProgressIndicator(
+                    progress = { pct },
+                    color = BrightGold,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                  Text(
+                    text = "Downloading APK (${(pct * 100).toInt()}%)...",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BrightGold,
+                  )
+                } else {
+                  LinearProgressIndicator(
+                    color = BrightGold,
+                    modifier = Modifier.fillMaxWidth(),
+                  )
+                  Text(
+                    text = "Downloading APK...",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = BrightGold,
+                  )
+                }
+              }
+            }
+            UpdateInstallState.NeedsInstallPermission -> {
+              Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = StatusWarning.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, StatusWarning.copy(alpha = 0.5f)),
+              ) {
+                Column(
+                  modifier = Modifier.padding(12.dp),
+                  verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  Text(
+                    text = "Allow \"Install unknown apps\" for Lumina Keys to install the downloaded update in-app.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimary,
+                  )
+                  Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
+                      Button(
+                        onClick = onGrantInstallPermissionClick,
+                        colors = ButtonDefaults.buttonColors(
+                          containerColor = StatusWarning,
+                          contentColor = ObsidianDeep,
+                        ),
+                        modifier = focusModifier
+                          .minimumInteractiveComponentSize()
+                          .testTag("grant_install_permission_button"),
+                      ) {
+                        Icon(
+                          imageVector = Icons.Rounded.Security,
+                          contentDescription = null,
+                          modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Allow App Installs", fontWeight = FontWeight.SemiBold)
+                      }
+                    }
+                    GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
+                      OutlinedButton(
+                        onClick = onRetryInstallClick,
+                        modifier = focusModifier
+                          .minimumInteractiveComponentSize()
+                          .testTag("retry_install_button"),
+                      ) {
+                        Text("Install Now")
+                      }
                     }
                   }
                 }
               }
             }
+            is UpdateInstallState.Error -> {
+              Text(
+                text = installState.message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = StatusWarning,
+              )
+            }
+            UpdateInstallState.ReadyToInstall -> {
+              Text(
+                text = "Package installer launched. Confirm Install to upgrade in place.",
+                style = MaterialTheme.typography.labelSmall,
+                color = StatusSuccess,
+              )
+            }
+            UpdateInstallState.Idle -> Unit
           }
         }
       }

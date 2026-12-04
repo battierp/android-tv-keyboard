@@ -39,8 +39,10 @@
     <string name="updater_check_button">Check Now</string>
     <string name="updater_install_button">Download Update</string>
     <string name="updater_unlinked_notice">Automatic GitHub updates become active when installed from a GitHub Release build.</string>
+    <string name="cd_voice_input">Voice input</string>
     <string name="cd_switch_keyboard">Switch system keyboard</string>
     <string name="cd_open_settings">Open keyboard settings</string>
+    <string name="cd_symbol_picker">Open symbols popup</string>
     <string name="cd_shift_key">Toggle letter case</string>
     <string name="cd_backspace_key">Backspace</string>
     <string name="cd_cursor_left">Move cursor left</string>

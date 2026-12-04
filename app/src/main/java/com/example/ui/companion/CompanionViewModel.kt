@@ -136,6 +136,11 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun checkForUpdates() {
+    if (_statusState.value.updateCheckResult is UpdateCheckResult.Checking ||
+      _statusState.value.updateInstallState is UpdateInstallState.Downloading
+    ) {
+      return
+    }
     val repo = BuildConfig.GITHUB_REPO
     if (repo.isBlank()) {
       _statusState.update {
