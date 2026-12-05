@@ -66,10 +66,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -104,7 +106,7 @@ import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun UnifiedSettingsScreen(
   statusState: CompanionStatusUiState,
@@ -248,6 +250,10 @@ fun UnifiedSettingsScreen(
                 OutlinedButton(
                   onClick = onRefreshStatusClick,
                   modifier = focusModifier
+                    .focusProperties {
+                      left = FocusRequester.Cancel
+                      right = FocusRequester.Cancel
+                    }
                     .minimumInteractiveComponentSize()
                     .testTag("refresh_ime_status_button"),
                   border = BorderStroke(1.dp, ObsidianCardBorder),
@@ -301,6 +307,8 @@ fun UnifiedSettingsScreen(
               )
             }
 
+            val manageKeyboardsRequester = remember { FocusRequester() }
+            val chooseKeyboardRequester = remember { FocusRequester() }
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -316,6 +324,11 @@ fun UnifiedSettingsScreen(
                     contentColor = ObsidianDeep,
                   ),
                   modifier = focusModifier
+                    .focusRequester(manageKeyboardsRequester)
+                    .focusProperties {
+                      left = FocusRequester.Cancel
+                      right = if (statusState.isImeEnabled) chooseKeyboardRequester else FocusRequester.Cancel
+                    }
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
                     .testTag("manage_keyboards_button"),
@@ -341,6 +354,11 @@ fun UnifiedSettingsScreen(
                   onClick = onSelectKeyboardClick,
                   enabled = statusState.isImeEnabled,
                   modifier = focusModifier
+                    .focusRequester(chooseKeyboardRequester)
+                    .focusProperties {
+                      left = manageKeyboardsRequester
+                      right = FocusRequester.Cancel
+                    }
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
                     .testTag("choose_current_keyboard_button"),
@@ -396,6 +414,10 @@ fun UnifiedSettingsScreen(
                 OutlinedButton(
                   onClick = onClearTestText,
                   modifier = focusModifier
+                    .focusProperties {
+                      left = FocusRequester.Cancel
+                      right = FocusRequester.Cancel
+                    }
                     .minimumInteractiveComponentSize()
                     .testTag("clear_test_field_button"),
                 ) {
@@ -462,6 +484,10 @@ fun UnifiedSettingsScreen(
               .then(
                 if (!isEditingTestField) {
                   Modifier
+                    .focusProperties {
+                      left = FocusRequester.Cancel
+                      right = FocusRequester.Cancel
+                    }
                     .clickable {
                       editFieldGainedFocus = false
                       isEditingTestField = true
@@ -555,11 +581,12 @@ fun UnifiedSettingsScreen(
               style = MaterialTheme.typography.titleMedium,
               color = TextPrimary,
             )
+            val colorRequesters = remember { List(KeyTextColor.entries.size) { FocusRequester() } }
             FlowRow(
               horizontalArrangement = Arrangement.spacedBy(10.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              KeyTextColor.entries.forEach { colorOption ->
+              KeyTextColor.entries.forEachIndexed { index, colorOption ->
                 OptionChip(
                   label = colorOption.label,
                   selected = settings.keyTextColor == colorOption,
@@ -567,6 +594,16 @@ fun UnifiedSettingsScreen(
                   swatchColor = colorOption.color,
                   onClick = { onKeyTextColorSelected(colorOption) },
                   testTag = "key_text_color_${colorOption.name.lowercase()}",
+                  chipModifier = Modifier
+                    .focusRequester(colorRequesters[index])
+                    .focusProperties {
+                      left = if (index == 0) FocusRequester.Cancel else colorRequesters[index - 1]
+                      right = if (index == KeyTextColor.entries.lastIndex) {
+                        FocusRequester.Cancel
+                      } else {
+                        colorRequesters[index + 1]
+                      }
+                    },
                 )
               }
             }
@@ -578,17 +615,28 @@ fun UnifiedSettingsScreen(
               style = MaterialTheme.typography.titleMedium,
               color = TextPrimary,
             )
+            val opacityRequesters = remember { List(OverlayOpacity.entries.size) { FocusRequester() } }
             FlowRow(
               horizontalArrangement = Arrangement.spacedBy(10.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              OverlayOpacity.entries.forEach { opacity ->
+              OverlayOpacity.entries.forEachIndexed { index, opacity ->
                 OptionChip(
                   label = opacity.label,
                   selected = settings.overlayOpacity == opacity,
                   accentColor = accentColor,
                   onClick = { onOverlayOpacitySelected(opacity) },
                   testTag = "opacity_option_${opacity.name.lowercase()}",
+                  chipModifier = Modifier
+                    .focusRequester(opacityRequesters[index])
+                    .focusProperties {
+                      left = if (index == 0) FocusRequester.Cancel else opacityRequesters[index - 1]
+                      right = if (index == OverlayOpacity.entries.lastIndex) {
+                        FocusRequester.Cancel
+                      } else {
+                        opacityRequesters[index + 1]
+                      }
+                    },
                 )
               }
             }
@@ -600,17 +648,28 @@ fun UnifiedSettingsScreen(
               style = MaterialTheme.typography.titleMedium,
               color = TextPrimary,
             )
+            val densityRequesters = remember { List(KeyDensity.entries.size) { FocusRequester() } }
             FlowRow(
               horizontalArrangement = Arrangement.spacedBy(10.dp),
               verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-              KeyDensity.entries.forEach { density ->
+              KeyDensity.entries.forEachIndexed { index, density ->
                 OptionChip(
                   label = density.label,
                   selected = settings.keyDensity == density,
                   accentColor = accentColor,
                   onClick = { onKeyDensitySelected(density) },
                   testTag = "density_option_${density.name.lowercase()}",
+                  chipModifier = Modifier
+                    .focusRequester(densityRequesters[index])
+                    .focusProperties {
+                      left = if (index == 0) FocusRequester.Cancel else densityRequesters[index - 1]
+                      right = if (index == KeyDensity.entries.lastIndex) {
+                        FocusRequester.Cancel
+                      } else {
+                        densityRequesters[index + 1]
+                      }
+                    },
                 )
               }
             }
@@ -675,6 +734,10 @@ fun UnifiedSettingsScreen(
                 contentColor = ObsidianDeep,
               ),
               modifier = focusModifier
+                .focusProperties {
+                  left = FocusRequester.Cancel
+                  right = FocusRequester.Cancel
+                }
                 .minimumInteractiveComponentSize()
                 .testTag("switch_keyboard_section_button"),
             ) {
@@ -733,6 +796,9 @@ fun UnifiedSettingsScreen(
           val isBusy = isDownloading || isPreparing
           val release = (statusState.updateCheckResult as? UpdateCheckResult.Success)?.release
           val isDownloadedForRelease = release != null && statusState.downloadedApkTag == release.tagName
+          val hasUpdateActionButton = release != null && release.isNewerThanCurrent && release.apkDownloadUrl != null
+          val checkUpdatesRequester = remember { FocusRequester() }
+          val downloadUpdateRequester = remember { FocusRequester() }
 
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -746,6 +812,11 @@ fun UnifiedSettingsScreen(
                   contentColor = ObsidianDeep,
                 ),
                 modifier = focusModifier
+                  .focusRequester(checkUpdatesRequester)
+                  .focusProperties {
+                    left = FocusRequester.Cancel
+                    right = if (hasUpdateActionButton) downloadUpdateRequester else FocusRequester.Cancel
+                  }
                   .minimumInteractiveComponentSize()
                   .testTag("check_updates_button"),
               ) {
@@ -772,7 +843,9 @@ fun UnifiedSettingsScreen(
               }
             }
 
-            if (release != null && release.isNewerThanCurrent && release.apkDownloadUrl != null) {
+            if (hasUpdateActionButton) {
+              val actionRelease = release!!
+              val actionUrl = actionRelease.apkDownloadUrl!!
               GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
                 Button(
                   onClick = {
@@ -780,7 +853,7 @@ fun UnifiedSettingsScreen(
                       if (isDownloadedForRelease) {
                         onRetryInstallClick()
                       } else {
-                        onDownloadAndInstallClick(release.apkDownloadUrl, release.tagName)
+                        onDownloadAndInstallClick(actionUrl, actionRelease.tagName)
                       }
                     }
                   },
@@ -789,6 +862,11 @@ fun UnifiedSettingsScreen(
                     contentColor = ObsidianDeep,
                   ),
                   modifier = focusModifier
+                    .focusRequester(downloadUpdateRequester)
+                    .focusProperties {
+                      left = checkUpdatesRequester
+                      right = FocusRequester.Cancel
+                    }
                     .minimumInteractiveComponentSize()
                     .testTag("download_and_install_button"),
                 ) {
@@ -802,8 +880,8 @@ fun UnifiedSettingsScreen(
                     text = when {
                       isDownloading -> "Downloading..."
                       isPreparing -> "Opening Installer..."
-                      isDownloadedForRelease -> "Install Update (${release.tagName})"
-                      else -> "${stringResource(R.string.updater_install_button)} (${release.tagName})"
+                      isDownloadedForRelease -> "Install Update (${actionRelease.tagName})"
+                      else -> "${stringResource(R.string.updater_install_button)} (${actionRelease.tagName})"
                     },
                     fontWeight = FontWeight.SemiBold,
                   )
@@ -899,6 +977,8 @@ fun UnifiedSettingsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextPrimary,
                   )
+                  val grantInstallRequester = remember { FocusRequester() }
+                  val retryInstallRequester = remember { FocusRequester() }
                   Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
                       Button(
@@ -908,6 +988,11 @@ fun UnifiedSettingsScreen(
                           contentColor = ObsidianDeep,
                         ),
                         modifier = focusModifier
+                          .focusRequester(grantInstallRequester)
+                          .focusProperties {
+                            left = FocusRequester.Cancel
+                            right = retryInstallRequester
+                          }
                           .minimumInteractiveComponentSize()
                           .testTag("grant_install_permission_button"),
                       ) {
@@ -924,6 +1009,11 @@ fun UnifiedSettingsScreen(
                       OutlinedButton(
                         onClick = onRetryInstallClick,
                         modifier = focusModifier
+                          .focusRequester(retryInstallRequester)
+                          .focusProperties {
+                            left = grantInstallRequester
+                            right = FocusRequester.Cancel
+                          }
                           .minimumInteractiveComponentSize()
                           .testTag("retry_install_button"),
                       ) {
@@ -1028,6 +1118,7 @@ private fun OptionChip(
   onClick: () -> Unit,
   testTag: String,
   swatchColor: Color? = null,
+  chipModifier: Modifier = Modifier,
 ) {
   var isFocused by remember { mutableStateOf(false) }
   val scale by animateFloatAsState(
@@ -1070,6 +1161,7 @@ private fun OptionChip(
       )
       .minimumInteractiveComponentSize()
       .clip(shape)
+      .then(chipModifier)
       .onFocusChanged { isFocused = it.hasFocus }
       .clickable(onClick = onClick)
       .testTag(testTag),
@@ -1098,6 +1190,7 @@ private fun OptionChip(
   }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun SettingToggleRow(
   title: String,
@@ -1136,6 +1229,10 @@ private fun SettingToggleRow(
         }
       )
       .clip(shape)
+      .focusProperties {
+        left = FocusRequester.Cancel
+        right = FocusRequester.Cancel
+      }
       .onFocusChanged { isFocused = it.hasFocus }
       .clickable { onCheckedChange(!checked) }
       .testTag(testTag),
