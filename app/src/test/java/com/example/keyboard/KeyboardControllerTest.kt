@@ -1,5 +1,6 @@
 package com.example.keyboard
 
+import com.example.data.KeyDensity
 import com.example.data.KeyTextColor
 import com.example.data.KeyboardSettings
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -323,5 +324,16 @@ class KeyboardControllerTest {
       val luminance = 0.2126f * r + 0.7152f * g + 0.0722f * b
       assertTrue("Expected bright color for ${option.label}, luminance=$luminance", luminance > 0.35f)
     }
+  }
+
+  @Test
+  fun `keyboard size presets scale horizontally and scale key content proportionally`() {
+    assertEquals(0.60f, KeyDensity.COMPACT.widthFraction, 0.001f)
+    assertEquals(0.80f, KeyDensity.STANDARD.widthFraction, 0.001f)
+    assertEquals(1.00f, KeyDensity.LARGE.widthFraction, 0.001f)
+
+    assertTrue(KeyDensity.COMPACT.contentScale < KeyDensity.STANDARD.contentScale)
+    assertEquals(1.0f, KeyDensity.STANDARD.contentScale, 0.001f)
+    assertTrue(KeyDensity.LARGE.contentScale > KeyDensity.STANDARD.contentScale)
   }
 }

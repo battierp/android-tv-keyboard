@@ -19,10 +19,15 @@ enum class OverlayOpacity(val label: String, val alpha: Float) {
   SOLID("Deep Solid (96%)", 0.96f),
 }
 
-enum class KeyDensity(val label: String, val keyHeightDp: Int) {
-  COMPACT("Compact", 38),
-  STANDARD("Standard", 43),
-  LARGE("Large", 50),
+enum class KeyDensity(
+  val label: String,
+  val keyHeightDp: Int,
+  val widthFraction: Float,
+  val contentScale: Float,
+) {
+  COMPACT("Compact", 38, 0.60f, 38f / 43f),
+  STANDARD("Standard", 43, 0.80f, 1.0f),
+  LARGE("Large", 50, 1.0f, 50f / 43f),
 }
 
 data class KeyboardSettings(

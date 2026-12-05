@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -93,93 +94,106 @@ fun KeyboardOverlayUi(
   val keyTextColor = settings.keyTextColor.color
   val backdropColor = ObsidianDeep.copy(alpha = settings.overlayOpacity.alpha)
   val keyHeight = settings.keyDensity.keyHeightDp.dp
+  val contentScale = settings.keyDensity.contentScale
+  val widthFraction = settings.keyDensity.widthFraction
+  val panelShape = if (widthFraction < 1f) {
+    RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
+  } else {
+    RectangleShape
+  }
 
   Box(
-    modifier = modifier
-      .fillMaxWidth()
-      .background(
-        brush = Brush.verticalGradient(
-          colors = listOf(
-            backdropColor.copy(alpha = (settings.overlayOpacity.alpha - 0.06f).coerceAtLeast(0.65f)),
-            backdropColor,
+    modifier = modifier.fillMaxWidth(),
+    contentAlignment = Alignment.BottomCenter,
+  ) {
+    Box(
+      modifier = Modifier
+        .fillMaxWidth(widthFraction)
+        .clip(panelShape)
+        .background(
+          brush = Brush.verticalGradient(
+            colors = listOf(
+              backdropColor.copy(alpha = (settings.overlayOpacity.alpha - 0.06f).coerceAtLeast(0.65f)),
+              backdropColor,
+            )
           )
         )
-      )
-      .border(width = 1.dp, color = Color(0x2EFFFFFF))
-      .padding(horizontal = 16.dp, vertical = 8.dp),
-  ) {
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .widthIn(max = 980.dp)
-        .align(Alignment.Center),
-      verticalArrangement = Arrangement.spacedBy(5.dp),
+        .border(width = 1.dp, color = Color(0x2EFFFFFF), shape = panelShape)
+        .padding(horizontal = (16f * contentScale).coerceAtLeast(10f).dp, vertical = 8.dp),
     ) {
-      // Static-height Suggestion / Status Strip when enabled so suggestions appearing and
-      // disappearing never shift or resize the keyboard keys below.
-      if (settings.showSuggestions) {
-        SuggestionBar(
-          uiState = uiState,
-          accentColor = accentColor,
-          focusedBg = focusedBg,
-          onSuggestionClick = { controller.onSuggestionClicked(it) },
-        )
-      }
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .align(Alignment.Center),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+      ) {
+        // Static-height Suggestion / Status Strip when enabled so suggestions appearing and
+        // disappearing never shift or resize the keyboard keys below.
+        if (settings.showSuggestions) {
+          SuggestionBar(
+            uiState = uiState,
+            accentColor = accentColor,
+            focusedBg = focusedBg,
+            contentScale = contentScale,
+            onSuggestionClick = { controller.onSuggestionClicked(it) },
+          )
+        }
 
-      // 5-Row Keyboard Grid with Anchored Mini-Popup Overlay
-      BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val density = LocalDensity.current
-        val gridWidthPx = with(density) { maxWidth.toPx() }
-        val keyHeightPx = with(density) { keyHeight.toPx() }
-        val rowGapPx = with(density) { 5.dp.toPx() }
+        // 5-Row Keyboard Grid with Anchored Mini-Popup Overlay
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+          val density = LocalDensity.current
+          val gridWidthPx = with(density) { maxWidth.toPx() }
+          val keyHeightPx = with(density) { keyHeight.toPx() }
+          val rowGapPx = with(density) { 5.dp.toPx() }
 
-        Column(
-          modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-          TvKeyboardLayout.rows.forEachIndexed { rowIdx, rowKeys ->
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              rowKeys.forEachIndexed { colIdx, keySpec ->
-                val isFocused = uiState.focusZone == FocusZone.KEYS &&
-                  uiState.focusedRow == rowIdx &&
-                  uiState.focusedCol == colIdx
-                val isPressed = uiState.activePressedKeyId == keySpec.id
+          Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+          ) {
+            TvKeyboardLayout.rows.forEachIndexed { rowIdx, rowKeys ->
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy((6f * contentScale).coerceAtLeast(4f).dp),
+              ) {
+                rowKeys.forEachIndexed { colIdx, keySpec ->
+                  val isFocused = uiState.focusZone == FocusZone.KEYS &&
+                    uiState.focusedRow == rowIdx &&
+                    uiState.focusedCol == colIdx
+                  val isPressed = uiState.activePressedKeyId == keySpec.id
 
-                KeyboardKeycap(
-                  keySpec = keySpec,
-                  rowIdx = rowIdx,
-                  shiftState = uiState.shiftState,
-                  imeActionLabel = uiState.imeActionLabel,
-                  isVoiceListening = uiState.isVoiceListening,
-                  isFocused = isFocused,
-                  isPressed = isPressed,
-                  accentColor = accentColor,
-                  focusedBg = focusedBg,
-                  keyTextColor = keyTextColor,
-                  modifier = Modifier
-                    .weight(keySpec.weight)
-                    .height(keyHeight)
-                    .testTag(keySpec.id)
-                    .pointerInput(rowIdx, colIdx) {
-                      awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        controller.onKeyPressDown(rowIdx, colIdx)
-                        val up = waitForUpOrCancellation()
-                        if (up != null) {
-                          controller.onKeyPressUp(rowIdx, colIdx)
-                        } else {
-                          controller.cancelPress()
+                  KeyboardKeycap(
+                    keySpec = keySpec,
+                    rowIdx = rowIdx,
+                    shiftState = uiState.shiftState,
+                    imeActionLabel = uiState.imeActionLabel,
+                    isVoiceListening = uiState.isVoiceListening,
+                    isFocused = isFocused,
+                    isPressed = isPressed,
+                    accentColor = accentColor,
+                    focusedBg = focusedBg,
+                    keyTextColor = keyTextColor,
+                    contentScale = contentScale,
+                    modifier = Modifier
+                      .weight(keySpec.weight)
+                      .height(keyHeight)
+                      .testTag(keySpec.id)
+                      .pointerInput(rowIdx, colIdx) {
+                        awaitEachGesture {
+                          awaitFirstDown(requireUnconsumed = false)
+                          controller.onKeyPressDown(rowIdx, colIdx)
+                          val up = waitForUpOrCancellation()
+                          if (up != null) {
+                            controller.onKeyPressUp(rowIdx, colIdx)
+                          } else {
+                            controller.cancelPress()
+                          }
                         }
-                      }
-                    },
-                )
+                      },
+                  )
+                }
               }
             }
           }
-        }
 
         // Floating Mini-Popup directly above the anchored key (e.g., 1/! .. 0/))
         val popup = uiState.miniPopup
@@ -202,38 +216,41 @@ fun KeyboardOverlayUi(
                 val cols = popup.columns.coerceAtLeast(1)
                 val popupRows = ((popup.options.size + cols - 1) / cols).coerceAtLeast(1)
                 val centerFrac = (weightBefore + anchorRowKeys[popup.anchorCol].weight / 2f) / totalWeight
-                val popupEstWidthPx = with(density) { (cols * 43 + 12).dp.toPx() }
-                val rawX = (centerFrac * gridWidthPx - popupEstWidthPx / 2f)
-                  .coerceIn(0f, (gridWidthPx - popupEstWidthPx).coerceAtLeast(0f))
-                val rowTopPx = popup.anchorRow * (keyHeightPx + rowGapPx)
-                val popupHeightPx = with(density) { (popupRows * 43 + 10).dp.toPx() }
-                val rawY = (rowTopPx - popupHeightPx - with(density) { 5.dp.toPx() })
-                  .coerceAtLeast(with(density) { (-48).dp.toPx() })
-                IntOffset(rawX.roundToInt(), rawY.roundToInt())
-              }
-            },
-        ) {
-          if (popup != null) {
-            MiniPopupOverlay(
-              popup = popup,
-              accentColor = accentColor,
-              focusedBg = focusedBg,
-              onSelect = { controller.commitMiniPopupSelection(it) },
-            )
+                  val popupCellDp = 38f * contentScale
+                  val popupEstWidthPx = with(density) { (cols * (popupCellDp + 5f) + 12f).dp.toPx() }
+                  val rawX = (centerFrac * gridWidthPx - popupEstWidthPx / 2f)
+                    .coerceIn(0f, (gridWidthPx - popupEstWidthPx).coerceAtLeast(0f))
+                  val rowTopPx = popup.anchorRow * (keyHeightPx + rowGapPx)
+                  val popupHeightPx = with(density) { (popupRows * (popupCellDp + 5f) + 10f).dp.toPx() }
+                  val rawY = (rowTopPx - popupHeightPx - with(density) { 5.dp.toPx() })
+                    .coerceAtLeast(with(density) { (-48).dp.toPx() })
+                  IntOffset(rawX.roundToInt(), rawY.roundToInt())
+                }
+              },
+          ) {
+            if (popup != null) {
+              MiniPopupOverlay(
+                popup = popup,
+                accentColor = accentColor,
+                focusedBg = focusedBg,
+                contentScale = contentScale,
+                onSelect = { controller.commitMiniPopupSelection(it) },
+              )
+            }
           }
         }
       }
-    }
 
-    if (!settings.showSuggestions) {
-      uiState.shortcutBannerMessage?.let { message ->
-        StatusBannerPill(
-          message = message,
-          accentColor = accentColor,
-          modifier = Modifier
-            .align(Alignment.TopCenter)
-            .zIndex(15f),
-        )
+      if (!settings.showSuggestions) {
+        uiState.shortcutBannerMessage?.let { message ->
+          StatusBannerPill(
+            message = message,
+            accentColor = accentColor,
+            modifier = Modifier
+              .align(Alignment.TopCenter)
+              .zIndex(15f),
+          )
+        }
       }
     }
   }
@@ -244,6 +261,7 @@ private fun SuggestionBar(
   uiState: KeyboardUiState,
   accentColor: Color,
   focusedBg: Color,
+  contentScale: Float,
   onSuggestionClick: (Int) -> Unit,
 ) {
   val suggestions = uiState.suggestions
@@ -302,7 +320,7 @@ private fun SuggestionBar(
             color = if (focused || isPrimary) TextPrimary else TextSecondary,
             fontFamily = PlusJakartaSansFontFamily,
             fontWeight = if (isPrimary || focused) FontWeight.SemiBold else FontWeight.Medium,
-            fontSize = 13.sp,
+            fontSize = (13f * contentScale.coerceIn(0.92f, 1.15f)).sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -346,6 +364,7 @@ private fun KeyboardKeycap(
   accentColor: Color,
   focusedBg: Color,
   keyTextColor: Color,
+  contentScale: Float,
   modifier: Modifier = Modifier,
 ) {
   val scale by animateFloatAsState(
@@ -409,17 +428,20 @@ private fun KeyboardKeycap(
         shape = shape,
       ),
   ) {
-    // Secondary symbol preview: 50% bigger (15.sp) on the top number row
+    // Secondary symbol preview: scales proportionally with KeyDensity
     if (keySpec.secondaryHint != null) {
       Text(
         text = keySpec.secondaryHint,
         color = if (isFocused) accentColor else keyTextColor.copy(alpha = 0.78f),
         fontFamily = JetBrainsMonoFontFamily,
-        fontSize = if (isTopNumberRow) 15.sp else 11.sp,
+        fontSize = ((if (isTopNumberRow) 15f else 11f) * contentScale).sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier
           .align(Alignment.TopEnd)
-          .padding(top = if (isTopNumberRow) 1.dp else 2.dp, end = 6.dp),
+          .padding(
+            top = if (isTopNumberRow) 1.dp else 2.dp,
+            end = (6f * contentScale).coerceAtLeast(4f).dp,
+          ),
       )
     }
 
@@ -429,7 +451,7 @@ private fun KeyboardKeycap(
       modifier = Modifier
         .matchParentSize()
         .padding(
-          start = if (hasTopNumberPreview) 8.dp else 4.dp,
+          start = if (hasTopNumberPreview) (8f * contentScale).coerceAtLeast(5f).dp else 4.dp,
           end = 4.dp,
           bottom = if (hasTopNumberPreview) 2.dp else 0.dp,
         ),
@@ -446,8 +468,8 @@ private fun KeyboardKeycap(
             color = keyTextColor,
             fontFamily = SpaceGroteskFontFamily,
             fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
-            fontSize = if (hasTopNumberPreview) 21.sp else 22.sp,
-            lineHeight = 23.sp,
+            fontSize = ((if (hasTopNumberPreview) 21f else 22f) * contentScale).sp,
+            lineHeight = (23f * contentScale).sp,
             maxLines = 1,
           )
         }
@@ -457,7 +479,7 @@ private fun KeyboardKeycap(
             color = if (isFocused) accentColor else TextPrimary,
             fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
+            fontSize = (14f * contentScale).sp,
             maxLines = 1,
           )
         }
@@ -470,7 +492,7 @@ private fun KeyboardKeycap(
               isFocused -> accentColor
               else -> TextPrimary
             },
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size((20f * contentScale).dp),
           )
         }
         KeyAction.OpenSettings -> {
@@ -478,7 +500,7 @@ private fun KeyboardKeycap(
             imageVector = Icons.Rounded.Settings,
             contentDescription = stringResource(R.string.cd_open_settings),
             tint = if (isFocused) accentColor else TextPrimary,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size((19f * contentScale).dp),
           )
         }
         KeyAction.CaseToggle -> {
@@ -491,13 +513,13 @@ private fun KeyboardKeycap(
               },
               contentDescription = stringResource(R.string.cd_shift_key),
               tint = if (isShiftActive || isFocused) accentColor else TextPrimary,
-              modifier = Modifier.size(18.dp),
+              modifier = Modifier.size((18f * contentScale).dp),
             )
             if (shiftState != ShiftState.OFF) {
               Spacer(modifier = Modifier.height(1.dp))
               Box(
                 modifier = Modifier
-                  .size(width = 10.dp, height = 2.dp)
+                  .size(width = (10f * contentScale).dp, height = 2.dp)
                   .clip(CircleShape)
                   .background(accentColor),
               )
@@ -509,7 +531,7 @@ private fun KeyboardKeycap(
             imageVector = Icons.AutoMirrored.Rounded.Backspace,
             contentDescription = stringResource(R.string.cd_backspace_key),
             tint = if (isFocused) accentColor else TextPrimary,
-            modifier = Modifier.size(18.dp),
+            modifier = Modifier.size((18f * contentScale).dp),
           )
         }
         KeyAction.CursorLeft -> {
@@ -517,7 +539,7 @@ private fun KeyboardKeycap(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
             contentDescription = stringResource(R.string.cd_cursor_left),
             tint = if (isFocused) accentColor else TextPrimary,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size((20f * contentScale).dp),
           )
         }
         KeyAction.CursorRight -> {
@@ -525,17 +547,17 @@ private fun KeyboardKeycap(
             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = stringResource(R.string.cd_cursor_right),
             tint = if (isFocused) accentColor else TextPrimary,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size((20f * contentScale).dp),
           )
         }
         KeyAction.Space -> {
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy((8f * contentScale).dp),
           ) {
             Box(
               modifier = Modifier
-                .width(44.dp)
+                .width((44f * contentScale).dp)
                 .height(2.5.dp)
                 .clip(CircleShape)
                 .background(if (isFocused) accentColor else TextMuted.copy(alpha = 0.6f)),
@@ -544,7 +566,7 @@ private fun KeyboardKeycap(
               text = "SPACE",
               color = if (isFocused) TextPrimary else TextSecondary,
               fontFamily = JetBrainsMonoFontFamily,
-              fontSize = 10.sp,
+              fontSize = (10f * contentScale).sp,
               fontWeight = FontWeight.Medium,
             )
           }
@@ -559,20 +581,20 @@ private fun KeyboardKeycap(
           }
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy((5f * contentScale).dp),
           ) {
             Icon(
               imageVector = icon,
               contentDescription = imeActionLabel.label,
               tint = if (isFocused) TextPrimary else accentColor,
-              modifier = Modifier.size(16.dp),
+              modifier = Modifier.size((16f * contentScale).dp),
             )
             Text(
               text = imeActionLabel.label,
               color = TextPrimary,
               fontFamily = SpaceGroteskFontFamily,
               fontWeight = FontWeight.SemiBold,
-              fontSize = 13.sp,
+              fontSize = (13f * contentScale).sp,
               maxLines = 1,
             )
           }
@@ -587,6 +609,7 @@ private fun MiniPopupOverlay(
   popup: MiniPopupState,
   accentColor: Color,
   focusedBg: Color,
+  contentScale: Float,
   onSelect: (Int) -> Unit,
 ) {
   val cols = popup.columns.coerceAtLeast(1)
@@ -613,7 +636,7 @@ private fun MiniPopupOverlay(
             val selected = flatIndex == popup.selectedIndex
             Box(
               modifier = Modifier
-                .size(38.dp)
+                .size((38f * contentScale).dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (selected) focusedBg else KeyDefaultSurface)
                 .border(
@@ -630,7 +653,7 @@ private fun MiniPopupOverlay(
                 color = if (selected) TextPrimary else TextSecondary,
                 fontFamily = SpaceGroteskFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
+                fontSize = (18f * contentScale).sp,
               )
             }
           }
