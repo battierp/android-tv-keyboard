@@ -138,7 +138,7 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `symbol button opens 18-symbol popup and supports multi-row dpad navigation`() = runTest {
+  fun `symbol button opens 20-symbol popup and supports multi-row dpad navigation`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
     val target = FakeTextTarget()
@@ -152,26 +152,26 @@ class KeyboardControllerTest {
     val popup = controller.uiState.value.miniPopup
     assertNotNull(popup)
     assertEquals(
-      listOf(",", "?", "-", "_", "=", "+", ":", ";", "\"", "'", "<", ">", "[", "{", "}", "]", "|", "\\"),
+      listOf(",", "?", "-", "_", "=", "+", ":", ";", "\"", "'", "`", "~", "<", ">", "[", "]", "{", "}", "|", "\\"),
       popup!!.options,
     )
-    assertEquals(9, popup.columns)
+    assertEquals(10, popup.columns)
     assertEquals(0, popup.selectedIndex) // ','
 
-    // Move Down -> row 1 col 0 (index 9 = '\'')
+    // Move Down -> row 1 col 0 (index 10 = '`')
     controller.moveFocusDown()
-    assertEquals(9, controller.uiState.value.miniPopup?.selectedIndex)
+    assertEquals(10, controller.uiState.value.miniPopup?.selectedIndex)
 
-    // Move Right twice -> index 11 ('>')
+    // Move Right twice -> index 12 ('<')
     controller.moveFocusRight()
     controller.moveFocusRight()
-    assertEquals(11, controller.uiState.value.miniPopup?.selectedIndex)
+    assertEquals(12, controller.uiState.value.miniPopup?.selectedIndex)
 
     // Confirm with Center tap
     controller.onFocusedPressDown()
     controller.onFocusedPressUp()
     assertNull(controller.uiState.value.miniPopup)
-    assertEquals(">", target.buffer.toString())
+    assertEquals("<", target.buffer.toString())
   }
 
   @Test

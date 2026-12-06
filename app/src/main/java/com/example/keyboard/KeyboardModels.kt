@@ -31,7 +31,7 @@ sealed interface KeyAction {
   data object Backspace : KeyAction
   data class SymbolPicker(
     val options: List<String>,
-    val columns: Int = 9,
+    val columns: Int = 10,
   ) : KeyAction
   data object VoiceInput : KeyAction
   data object OpenSettings : KeyAction
@@ -76,8 +76,8 @@ data class KeyboardUiState(
 
 object TvKeyboardLayout {
   val EXTRA_SYMBOLS: List<String> = listOf(
-    ",", "?", "-", "_", "=", "+", ":", ";", "\"",
-    "'", "<", ">", "[", "{", "}", "]", "|", "\\",
+    ",", "?", "-", "_", "=", "+", ":", ";", "\"", "'",
+    "`", "~", "<", ">", "[", "]", "{", "}", "|", "\\",
   )
 
   val rows: List<List<KeySpec>> = listOf(
@@ -140,7 +140,7 @@ object TvKeyboardLayout {
         primaryLabel = "SYM",
         weight = 1.0f,
         isSpecial = true,
-        action = KeyAction.SymbolPicker(options = EXTRA_SYMBOLS, columns = 9),
+        action = KeyAction.SymbolPicker(options = EXTRA_SYMBOLS, columns = 10),
       ),
       KeySpec(
         id = "key_voice",
