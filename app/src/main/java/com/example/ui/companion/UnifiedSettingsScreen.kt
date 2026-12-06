@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,7 +41,6 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -78,8 +78,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -159,21 +161,15 @@ fun UnifiedSettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            Box(
+            Image(
+              painter = painterResource(id = R.drawable.img_lumina_logo_1796563192143),
+              contentDescription = stringResource(R.string.app_name),
+              contentScale = ContentScale.Crop,
               modifier = Modifier
-                .size(40.dp)
+                .size(46.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(accentColor.copy(alpha = 0.16f))
-                .border(1.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
-              contentAlignment = Alignment.Center,
-            ) {
-              Icon(
-                imageVector = Icons.Rounded.Tv,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(22.dp),
-              )
-            }
+                .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+            )
             Text(
               text = stringResource(R.string.app_name),
               style = MaterialTheme.typography.displaySmall,

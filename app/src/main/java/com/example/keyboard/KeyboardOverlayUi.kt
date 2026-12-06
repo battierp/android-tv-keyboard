@@ -508,7 +508,7 @@ private fun KeyboardKeycap(
           val baseFontSize = when {
             isTopNumberRow -> 21f * 1.2f
             isNumberOrSymbol -> 22f * 1.2f
-            else -> 22f
+            else -> 21f * 1.2f
           }
           val scaledFontSize = baseFontSize * contentScale
           Text(

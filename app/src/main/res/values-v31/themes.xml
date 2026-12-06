@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.LuminaKeys" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:windowSplashScreenBackground">@color/obsidian_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/img_lumina_logo_1796563192143</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/obsidian_bg</item>
+    </style>
+</resources>

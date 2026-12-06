@@ -51,6 +51,9 @@ class MainActivity : ComponentActivity() {
         )
       }
     }
+    window.decorView.post {
+      window.setBackgroundDrawableResource(R.color.obsidian_bg)
+    }
   }
 
   override fun onNewIntent(intent: Intent) {
