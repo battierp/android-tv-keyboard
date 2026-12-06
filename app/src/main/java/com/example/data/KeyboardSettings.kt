@@ -14,9 +14,9 @@ enum class KeyTextColor(val label: String, val color: Color) {
 }
 
 enum class OverlayOpacity(val label: String, val alpha: Float) {
-  TRANSLUCENT("Glass (78%)", 0.78f),
-  BALANCED("Obsidian (88%)", 0.88f),
-  SOLID("Deep Solid (96%)", 0.96f),
+  TRANSLUCENT("Glass (60%)", 0.60f),
+  BALANCED("Obsidian (75%)", 0.75f),
+  SOLID("Deep Solid (90%)", 0.90f),
 }
 
 enum class KeyDensity(

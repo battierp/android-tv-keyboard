@@ -3,6 +3,9 @@ package com.example.ime
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +14,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.KeyEvent
 import android.view.View
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.core.content.ContextCompat
@@ -44,11 +48,13 @@ class TvKeyboardService : InputMethodService() {
   private lateinit var preferencesRepository: KeyboardPreferencesRepository
   private lateinit var controller: KeyboardController
   private val settingsState = MutableStateFlow(KeyboardSettings())
+  private var inputComposeView: ComposeView? = null
   private var currentEditorInfo: EditorInfo? = null
   private var speechRecognizer: SpeechRecognizer? = null
   private var isListeningVoice = false
 
   override fun onCreate() {
+    setTheme(android.R.style.Theme_DeviceDefault_InputMethod)
     super.onCreate()
     lifecycleOwner.onCreate()
     preferencesRepository = KeyboardPreferencesRepository(applicationContext)
@@ -58,6 +64,7 @@ class TvKeyboardService : InputMethodService() {
       .onEach { updated ->
         settingsState.value = updated
         controller.settings = updated
+        inputComposeView?.requestLayout()
       }
       .launchIn(serviceScope)
   }
@@ -69,6 +76,7 @@ class TvKeyboardService : InputMethodService() {
 
   override fun onCreateInputView(): View {
     val composeView = ComposeView(this).apply {
+      setBackgroundColor(Color.TRANSPARENT)
       setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
       setViewTreeLifecycleOwner(lifecycleOwner)
       setViewTreeViewModelStoreOwner(lifecycleOwner)
@@ -85,22 +93,58 @@ class TvKeyboardService : InputMethodService() {
         }
       }
     }
+    inputComposeView = composeView
     window?.window?.decorView?.let { decor ->
       decor.setViewTreeLifecycleOwner(lifecycleOwner)
       decor.setViewTreeViewModelStoreOwner(lifecycleOwner)
       decor.setViewTreeSavedStateRegistryOwner(lifecycleOwner)
     }
+    ensureTransparentImeWindow()
     return composeView
   }
 
   override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
     super.onStartInputView(info, restarting)
+    ensureTransparentImeWindow()
     currentEditorInfo = info
     lifecycleOwner.onStart()
     controller.attachTarget(
       target = ServiceInputTarget(),
       actionLabel = resolveImeActionLabel(info),
     )
+  }
+
+  override fun onWindowShown() {
+    super.onWindowShown()
+    ensureTransparentImeWindow()
+  }
+
+  override fun onComputeInsets(outInsets: Insets) {
+    super.onComputeInsets(outInsets)
+    val settings = settingsState.value
+    val contentScale = settings.keyDensity.contentScale
+    val requiredAboveRow0Dp = 38f * contentScale + 19f
+    val panelAboveRow0Dp = 8f + if (settings.showSuggestions) 39f else 0f
+    val headroomDp = (requiredAboveRow0Dp - panelAboveRow0Dp).coerceAtLeast(0f)
+    if (headroomDp > 0f) {
+      val headroomPx = (headroomDp * resources.displayMetrics.density).toInt()
+      val maxBottom = window?.window?.decorView?.height ?: Int.MAX_VALUE
+      outInsets.contentTopInsets = (outInsets.contentTopInsets + headroomPx).coerceAtMost(maxBottom)
+      outInsets.visibleTopInsets = (outInsets.visibleTopInsets + headroomPx).coerceAtMost(maxBottom)
+    }
+    if (controller.uiState.value.miniPopup != null) {
+      outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_FRAME
+    }
+  }
+
+  private fun ensureTransparentImeWindow() {
+    window?.window?.let { win ->
+      win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+      win.setFormat(PixelFormat.TRANSLUCENT)
+      win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+      win.decorView.setBackgroundColor(Color.TRANSPARENT)
+    }
+    inputComposeView?.setBackgroundColor(Color.TRANSPARENT)
   }
 
   override fun onFinishInputView(finishingInput: Boolean) {

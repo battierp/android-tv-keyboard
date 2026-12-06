@@ -3,6 +3,7 @@ package com.example.keyboard
 import com.example.data.KeyDensity
 import com.example.data.KeyTextColor
 import com.example.data.KeyboardSettings
+import com.example.data.OverlayOpacity
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -335,5 +336,15 @@ class KeyboardControllerTest {
     assertTrue(KeyDensity.COMPACT.contentScale < KeyDensity.STANDARD.contentScale)
     assertEquals(1.0f, KeyDensity.STANDARD.contentScale, 0.001f)
     assertTrue(KeyDensity.LARGE.contentScale > KeyDensity.STANDARD.contentScale)
+  }
+
+  @Test
+  fun `overlay opacity presets provide 60, 75, and 90 percent transparency levels`() {
+    assertEquals("Glass (60%)", OverlayOpacity.TRANSLUCENT.label)
+    assertEquals(0.60f, OverlayOpacity.TRANSLUCENT.alpha, 0.001f)
+    assertEquals("Obsidian (75%)", OverlayOpacity.BALANCED.label)
+    assertEquals(0.75f, OverlayOpacity.BALANCED.alpha, 0.001f)
+    assertEquals("Deep Solid (90%)", OverlayOpacity.SOLID.label)
+    assertEquals(0.90f, OverlayOpacity.SOLID.alpha, 0.001f)
   }
 }

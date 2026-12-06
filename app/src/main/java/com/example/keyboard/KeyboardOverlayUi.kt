@@ -92,7 +92,8 @@ fun KeyboardOverlayUi(
   val accentColor = PureWhiteFocus
   val focusedBg = Color(0xFF2B3547)
   val keyTextColor = settings.keyTextColor.color
-  val backdropColor = ObsidianDeep.copy(alpha = settings.overlayOpacity.alpha)
+  val panelAlpha = settings.overlayOpacity.alpha
+  val keySurfaceAlpha = (panelAlpha * 0.55f).coerceIn(0.30f, 0.68f)
   val keyHeight = settings.keyDensity.keyHeightDp.dp
   val contentScale = settings.keyDensity.contentScale
   val widthFraction = settings.keyDensity.widthFraction
@@ -101,22 +102,27 @@ fun KeyboardOverlayUi(
   } else {
     RectangleShape
   }
+  val requiredAboveRow0Dp = 38f * contentScale + 19f
+  val panelAboveRow0Dp = 8f + if (settings.showSuggestions) 39f else 0f
+  val popupHeadroomDp = (requiredAboveRow0Dp - panelAboveRow0Dp).coerceAtLeast(0f)
 
   Box(
-    modifier = modifier.fillMaxWidth(),
+    modifier = modifier
+      .fillMaxWidth()
+      .padding(top = popupHeadroomDp.dp),
     contentAlignment = Alignment.BottomCenter,
   ) {
     Box(
       modifier = Modifier
         .fillMaxWidth(widthFraction)
-        .clip(panelShape)
         .background(
           brush = Brush.verticalGradient(
             colors = listOf(
-              backdropColor.copy(alpha = (settings.overlayOpacity.alpha - 0.06f).coerceAtLeast(0.65f)),
-              backdropColor,
+              ObsidianDeep.copy(alpha = (panelAlpha - 0.06f).coerceAtLeast(0.48f)),
+              ObsidianDeep.copy(alpha = panelAlpha),
             )
-          )
+          ),
+          shape = panelShape,
         )
         .border(width = 1.dp, color = Color(0x2EFFFFFF), shape = panelShape)
         .padding(horizontal = (16f * contentScale).coerceAtLeast(10f).dp, vertical = 8.dp),
@@ -135,6 +141,7 @@ fun KeyboardOverlayUi(
             accentColor = accentColor,
             focusedBg = focusedBg,
             contentScale = contentScale,
+            keySurfaceAlpha = keySurfaceAlpha,
             onSuggestionClick = { controller.onSuggestionClicked(it) },
           )
         }
@@ -173,6 +180,7 @@ fun KeyboardOverlayUi(
                     focusedBg = focusedBg,
                     keyTextColor = keyTextColor,
                     contentScale = contentScale,
+                    keySurfaceAlpha = keySurfaceAlpha,
                     modifier = Modifier
                       .weight(keySpec.weight)
                       .height(keyHeight)
@@ -195,42 +203,36 @@ fun KeyboardOverlayUi(
             }
           }
 
-        // Floating Mini-Popup directly above the anchored key (e.g., 1/! .. 0/))
-        val popup = uiState.miniPopup
-        androidx.compose.animation.AnimatedVisibility(
-          visible = popup != null,
-          enter = fadeIn() + scaleIn(initialScale = 0.85f),
-          exit = fadeOut() + scaleOut(targetScale = 0.9f),
-          modifier = Modifier
-            .zIndex(20f)
-            .offset {
-              if (popup == null) {
-                IntOffset.Zero
-              } else {
-                val anchorRowKeys = TvKeyboardLayout.rows[popup.anchorRow]
-                val totalWeight = anchorRowKeys.sumOf { it.weight.toDouble() }.toFloat()
-                var weightBefore = 0f
-                for (i in 0 until popup.anchorCol) {
-                  weightBefore += anchorRowKeys[i].weight
-                }
-                val cols = popup.columns.coerceAtLeast(1)
-                val popupRows = ((popup.options.size + cols - 1) / cols).coerceAtLeast(1)
-                val centerFrac = (weightBefore + anchorRowKeys[popup.anchorCol].weight / 2f) / totalWeight
+          // Floating Mini-Popup always opens directly above the anchored key
+          val popup = uiState.miniPopup
+          androidx.compose.animation.AnimatedVisibility(
+            visible = popup != null,
+            enter = fadeIn() + scaleIn(initialScale = 0.85f),
+            exit = fadeOut() + scaleOut(targetScale = 0.9f),
+            modifier = Modifier
+              .zIndex(20f)
+              .offset {
+                if (popup == null) {
+                  IntOffset.Zero
+                } else {
+                  val anchorRowKeys = TvKeyboardLayout.rows[popup.anchorRow]
+                  val totalWeight = anchorRowKeys.sumOf { it.weight.toDouble() }.toFloat()
+                  var weightBefore = 0f
+                  for (i in 0 until popup.anchorCol) {
+                    weightBefore += anchorRowKeys[i].weight
+                  }
+                  val cols = popup.columns.coerceAtLeast(1)
+                  val popupRows = ((popup.options.size + cols - 1) / cols).coerceAtLeast(1)
+                  val centerFrac = (weightBefore + anchorRowKeys[popup.anchorCol].weight / 2f) / totalWeight
                   val popupCellDp = 38f * contentScale
                   val popupEstWidthPx = with(density) { (cols * (popupCellDp + 5f) + 12f).dp.toPx() }
                   val rawX = (centerFrac * gridWidthPx - popupEstWidthPx / 2f)
                     .coerceIn(0f, (gridWidthPx - popupEstWidthPx).coerceAtLeast(0f))
                   val rowTopPx = popup.anchorRow * (keyHeightPx + rowGapPx)
-                  val popupHeightPx = with(density) { (popupRows * (popupCellDp + 5f) + 10f).dp.toPx() }
-                  val topSpaceAboveGridPx = with(density) {
-                    (8f + if (settings.showSuggestions) 39f else 0f).dp.toPx()
-                  }
-                  val minSafeYPx = -topSpaceAboveGridPx + with(density) { 2.dp.toPx() }
-                  val rawY = if (popup.anchorRow == 0 && popupHeightPx + rowGapPx > topSpaceAboveGridPx) {
-                    rowTopPx + keyHeightPx + rowGapPx
-                  } else {
-                    (rowTopPx - popupHeightPx - rowGapPx).coerceAtLeast(minSafeYPx)
-                  }
+                  val popupHeightPx = with(density) { (popupRows * popupCellDp + (popupRows - 1) * 5f + 10f).dp.toPx() }
+                  val totalAboveGridPx = with(density) { (panelAboveRow0Dp + popupHeadroomDp).dp.toPx() }
+                  val minSafeYPx = -totalAboveGridPx + with(density) { 2.dp.toPx() }
+                  val rawY = (rowTopPx - popupHeightPx - rowGapPx).coerceAtLeast(minSafeYPx)
                   IntOffset(rawX.roundToInt(), rawY.roundToInt())
                 }
               },
@@ -269,6 +271,7 @@ private fun SuggestionBar(
   accentColor: Color,
   focusedBg: Color,
   contentScale: Float,
+  keySurfaceAlpha: Float,
   onSuggestionClick: (Int) -> Unit,
 ) {
   val suggestions = uiState.suggestions
@@ -304,8 +307,8 @@ private fun SuggestionBar(
             .background(
               when {
                 focused -> focusedBg
-                isPrimary -> ObsidianElevated
-                else -> KeyDefaultSurface
+                isPrimary -> ObsidianElevated.copy(alpha = (keySurfaceAlpha + 0.18f).coerceAtMost(0.92f))
+                else -> KeyDefaultSurface.copy(alpha = keySurfaceAlpha)
               }
             )
             .border(
@@ -372,6 +375,7 @@ private fun KeyboardKeycap(
   focusedBg: Color,
   keyTextColor: Color,
   contentScale: Float,
+  keySurfaceAlpha: Float,
   modifier: Modifier = Modifier,
 ) {
   val scale by animateFloatAsState(
@@ -393,8 +397,8 @@ private fun KeyboardKeycap(
     isFocused -> focusedBg
     isPrimaryAction -> accentColor.copy(alpha = 0.24f)
     isShiftActive -> accentColor.copy(alpha = 0.20f)
-    keySpec.isSpecial -> KeySpecialSurface
-    else -> KeyDefaultSurface
+    keySpec.isSpecial -> KeySpecialSurface.copy(alpha = keySurfaceAlpha)
+    else -> KeyDefaultSurface.copy(alpha = keySurfaceAlpha)
   }
 
   val borderColor = when {
