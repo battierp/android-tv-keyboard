@@ -1,29 +1,20 @@
 package com.example.ime
 
 import android.Manifest
-import android.app.Dialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.ColorDrawable
 import android.inputmethodservice.InputMethodService
-import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
-import android.view.Window
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
-import android.window.OnBackInvokedCallback
-import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
@@ -47,9 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 
 class TvKeyboardService : InputMethodService() {
@@ -63,17 +52,7 @@ class TvKeyboardService : InputMethodService() {
   private var currentEditorInfo: EditorInfo? = null
   private var speechRecognizer: SpeechRecognizer? = null
   private var isListeningVoice = false
-  private val mainHandler = Handler(Looper.getMainLooper())
   private var consumedBackForPopup = false
-  private var holdInterceptorUntilKeyUpCode: Int? = null
-  private var popupKeyInterceptorDialog: Dialog? = null
-  private var registeredDialogBackCallback: OnBackInvokedCallback? = null
-  private val releaseHeldInterceptorRunnable = Runnable {
-    holdInterceptorUntilKeyUpCode = null
-    if (controller.uiState.value.miniPopup == null) {
-      dismissPopupKeyInterceptorDialog()
-    }
-  }
 
   override fun onCreate() {
     setTheme(R.style.Theme_LuminaKeys_Ime)
@@ -87,14 +66,6 @@ class TvKeyboardService : InputMethodService() {
         settingsState.value = updated
         controller.settings = updated
         inputComposeView?.requestLayout()
-      }
-      .launchIn(serviceScope)
-
-    controller.uiState
-      .map { it.miniPopup != null }
-      .distinctUntilChanged()
-      .onEach { popupActive ->
-        updatePopupBackInterceptor(popupActive)
       }
       .launchIn(serviceScope)
   }
@@ -147,233 +118,6 @@ class TvKeyboardService : InputMethodService() {
   override fun onWindowShown() {
     super.onWindowShown()
     ensureTransparentImeWindow()
-    updatePopupBackInterceptor(controller.uiState.value.miniPopup != null)
-  }
-
-  override fun onWindowHidden() {
-    forceClearPopupKeyInterceptor()
-    super.onWindowHidden()
-  }
-
-  private fun updatePopupBackInterceptor(popupActive: Boolean) {
-    if (popupActive) {
-      mainHandler.removeCallbacks(releaseHeldInterceptorRunnable)
-      holdInterceptorUntilKeyUpCode = null
-      showPopupKeyInterceptorDialog()
-    } else if (holdInterceptorUntilKeyUpCode == null) {
-      dismissPopupKeyInterceptorDialog()
-    }
-  }
-
-  /**
-   * Play Store's Leanback SearchEditText intercepts KEYCODE_BACK in onKeyPreIme() on the client
-   * window before InputMethodService.onKeyDown() sees it. Using a 1x1 focusable transparent
-   * sub-window Dialog (TYPE_APPLICATION_ATTACHED_DIALOG + FLAG_ALT_FOCUSABLE_IM, matching AOSP
-   * InputMethodService's options dialog pattern) captures hardware key and Back events directly in
-   * our IME layer while keeping the IME InputConnection alive and untouched.
-   * Crucially, when a key ACTION_DOWN dismisses the popup, we hold the dialog until ACTION_UP of
-   * that key is also consumed so KEYCODE_BACK ACTION_UP never leaks back to Play Store.
-   */
-  private fun showPopupKeyInterceptorDialog() {
-    if (popupKeyInterceptorDialog?.isShowing == true) return
-    val anchor = inputComposeView ?: return
-    if (!anchor.isAttachedToWindow || anchor.windowToken == null) return
-
-    val interceptorView = View(this).apply {
-      isFocusable = true
-      isFocusableInTouchMode = true
-      setBackgroundColor(Color.TRANSPARENT)
-      layoutParams = ViewGroup.LayoutParams(1, 1)
-    }
-
-    val dialog = object : Dialog(this, R.style.Theme_LuminaKeys_Ime) {
-      override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val code = event.keyCode
-        when (event.action) {
-          KeyEvent.ACTION_DOWN -> when (code) {
-            KeyEvent.KEYCODE_DPAD_UP -> {
-              if (event.repeatCount == 0 || event.repeatCount % 2 == 0) {
-                controller.moveFocusUp()
-              }
-              return true
-            }
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-              if (event.repeatCount == 0 || event.repeatCount % 2 == 0) {
-                if (controller.uiState.value.miniPopup != null) {
-                  val hadPopupBefore = true
-                  controller.moveFocusDown()
-                  if (hadPopupBefore && controller.uiState.value.miniPopup == null) {
-                    holdInterceptorForKeyUp(code)
-                  }
-                }
-              }
-              return true
-            }
-            KeyEvent.KEYCODE_DPAD_LEFT -> {
-              if (event.repeatCount == 0 || event.repeatCount % 2 == 0) {
-                if (controller.uiState.value.miniPopup != null) {
-                  controller.moveFocusLeft()
-                  if (controller.uiState.value.miniPopup == null) {
-                    holdInterceptorForKeyUp(code)
-                  }
-                }
-              }
-              return true
-            }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-              if (event.repeatCount == 0 || event.repeatCount % 2 == 0) {
-                if (controller.uiState.value.miniPopup != null) {
-                  controller.moveFocusRight()
-                  if (controller.uiState.value.miniPopup == null) {
-                    holdInterceptorForKeyUp(code)
-                  }
-                }
-              }
-              return true
-            }
-            KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-              if (event.repeatCount == 0) {
-                controller.onFocusedPressDown()
-              }
-              return true
-            }
-            KeyEvent.KEYCODE_BACK,
-            KeyEvent.KEYCODE_ESCAPE -> {
-              if (event.repeatCount == 0 && controller.uiState.value.miniPopup != null) {
-                holdInterceptorForKeyUp(code)
-                controller.dismissMiniPopup()
-              }
-              return true
-            }
-            else -> return super.dispatchKeyEvent(event)
-          }
-          KeyEvent.ACTION_UP -> when (code) {
-            KeyEvent.KEYCODE_DPAD_CENTER,
-            KeyEvent.KEYCODE_ENTER,
-            KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-              controller.onFocusedPressUp()
-              if (controller.uiState.value.miniPopup == null && holdInterceptorUntilKeyUpCode == null) {
-                dismissPopupKeyInterceptorDialog()
-              }
-              return true
-            }
-            KeyEvent.KEYCODE_DPAD_UP,
-            KeyEvent.KEYCODE_DPAD_DOWN,
-            KeyEvent.KEYCODE_DPAD_LEFT,
-            KeyEvent.KEYCODE_DPAD_RIGHT -> {
-              if (holdInterceptorUntilKeyUpCode == code) {
-                releaseHeldInterceptorNow()
-              }
-              return true
-            }
-            KeyEvent.KEYCODE_BACK,
-            KeyEvent.KEYCODE_ESCAPE -> {
-              if (holdInterceptorUntilKeyUpCode == code || holdInterceptorUntilKeyUpCode == null) {
-                if (controller.uiState.value.miniPopup != null) {
-                  controller.dismissMiniPopup()
-                }
-                releaseHeldInterceptorNow()
-              }
-              return true
-            }
-            else -> return super.dispatchKeyEvent(event)
-          }
-          else -> return super.dispatchKeyEvent(event)
-        }
-      }
-    }
-
-    dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-    dialog.setCancelable(false)
-    dialog.setCanceledOnTouchOutside(false)
-    dialog.setContentView(interceptorView)
-
-    val win = dialog.window ?: return
-    win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-    win.setFormat(PixelFormat.TRANSLUCENT)
-    win.clearFlags(
-      WindowManager.LayoutParams.FLAG_DIM_BEHIND or
-        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-    )
-    win.setDimAmount(0f)
-    win.addFlags(
-      WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-        WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
-    )
-    val lp = win.attributes
-    lp.token = anchor.windowToken
-    lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
-    lp.width = 1
-    lp.height = 1
-    lp.gravity = Gravity.BOTTOM or Gravity.START
-    win.attributes = lp
-
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      val backCallback = OnBackInvokedCallback {
-        mainHandler.removeCallbacks(releaseHeldInterceptorRunnable)
-        holdInterceptorUntilKeyUpCode = null
-        controller.dismissMiniPopup()
-        dismissPopupKeyInterceptorDialog()
-      }
-      registeredDialogBackCallback = backCallback
-      runCatching {
-        win.onBackInvokedDispatcher.registerOnBackInvokedCallback(
-          OnBackInvokedDispatcher.PRIORITY_OVERLAY,
-          backCallback,
-        )
-      }
-    }
-
-    popupKeyInterceptorDialog = dialog
-    runCatching {
-      dialog.show()
-      interceptorView.requestFocus()
-    }.onFailure {
-      cleanupDialogBackCallback(dialog)
-      popupKeyInterceptorDialog = null
-    }
-  }
-
-  private fun holdInterceptorForKeyUp(keyCode: Int) {
-    holdInterceptorUntilKeyUpCode = keyCode
-    mainHandler.removeCallbacks(releaseHeldInterceptorRunnable)
-    mainHandler.postDelayed(releaseHeldInterceptorRunnable, 450L)
-  }
-
-  private fun releaseHeldInterceptorNow() {
-    mainHandler.removeCallbacks(releaseHeldInterceptorRunnable)
-    holdInterceptorUntilKeyUpCode = null
-    if (controller.uiState.value.miniPopup == null) {
-      dismissPopupKeyInterceptorDialog()
-    }
-  }
-
-  private fun forceClearPopupKeyInterceptor() {
-    mainHandler.removeCallbacks(releaseHeldInterceptorRunnable)
-    holdInterceptorUntilKeyUpCode = null
-    dismissPopupKeyInterceptorDialog()
-  }
-
-  private fun cleanupDialogBackCallback(dialog: Dialog) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-      val cb = registeredDialogBackCallback ?: return
-      registeredDialogBackCallback = null
-      runCatching {
-        dialog.window?.onBackInvokedDispatcher?.unregisterOnBackInvokedCallback(cb)
-      }
-    }
-  }
-
-  private fun dismissPopupKeyInterceptorDialog() {
-    val dialog = popupKeyInterceptorDialog ?: return
-    popupKeyInterceptorDialog = null
-    cleanupDialogBackCallback(dialog)
-    if (dialog.isShowing) {
-      runCatching { dialog.dismiss() }
-    }
   }
 
   override fun onComputeInsets(outInsets: Insets) {
@@ -432,7 +176,6 @@ class TvKeyboardService : InputMethodService() {
 
   override fun onFinishInputView(finishingInput: Boolean) {
     consumedBackForPopup = false
-    forceClearPopupKeyInterceptor()
     stopVoiceRecognition(resetUi = true)
     controller.cancelPress()
     controller.dismissMiniPopup()
@@ -441,7 +184,6 @@ class TvKeyboardService : InputMethodService() {
   }
 
   override fun onDestroy() {
-    forceClearPopupKeyInterceptor()
     stopVoiceRecognition(resetUi = false)
     speechRecognizer?.destroy()
     speechRecognizer = null
@@ -522,7 +264,11 @@ class TvKeyboardService : InputMethodService() {
       KeyEvent.KEYCODE_DPAD_CENTER,
       KeyEvent.KEYCODE_ENTER,
       KeyEvent.KEYCODE_NUMPAD_ENTER -> {
-        controller.onFocusedPressUp()
+        if ((event.flags and KeyEvent.FLAG_CANCELED) != 0) {
+          controller.cancelPress()
+        } else {
+          controller.onFocusedPressUp()
+        }
         true
       }
       KeyEvent.KEYCODE_DPAD_UP,
