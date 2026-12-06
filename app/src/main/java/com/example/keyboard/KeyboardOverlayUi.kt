@@ -83,6 +83,9 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlin.math.roundToInt
 
+private val X_HEIGHT_LOWER_CHARS = setOf('a', 'c', 'e', 'm', 'n', 'o', 'r', 's', 'u', 'v', 'w', 'x', 'z')
+private val SHORT_ASCENDER_OR_DESCENDER_CHARS = setOf('g', 'p', 'q', 't', 'y')
+
 @Composable
 fun KeyboardOverlayUi(
   uiState: KeyboardUiState,
@@ -485,6 +488,16 @@ private fun KeyboardKeycap(
 
     // Center / Quarter-left key content (split difference between left and center when preview is present)
     val hasTopRightPreview = keySpec.secondaryHint != null
+    val displayedCharacter = (keySpec.action as? KeyAction.Character)?.let { action ->
+      when (shiftState) {
+        ShiftState.OFF -> action.lower
+        ShiftState.SHIFT, ShiftState.CAPS_LOCK -> action.upper
+      }
+    }
+    val displayedChar = displayedCharacter?.firstOrNull()
+    val isXHeightLower = displayedChar != null && displayedChar in X_HEIGHT_LOWER_CHARS
+    val isShortAscenderOrDescender = displayedChar != null && displayedChar in SHORT_ASCENDER_OR_DESCENDER_CHARS
+
     Box(
       modifier = Modifier
         .matchParentSize()
@@ -493,22 +506,26 @@ private fun KeyboardKeycap(
           vertical = if (hasTopRightPreview) 1.dp else 0.dp,
         ),
       contentAlignment = if (hasTopRightPreview) {
-        BiasAlignment(horizontalBias = -0.5f, verticalBias = 0.2f)
+        val vBias = when {
+          isXHeightLower -> 0.0f
+          isShortAscenderOrDescender -> 0.14f
+          else -> 0.2f
+        }
+        BiasAlignment(horizontalBias = -0.5f, verticalBias = vBias)
       } else {
         Alignment.Center
       },
     ) {
       when (val action = keySpec.action) {
         is KeyAction.Character -> {
-          val display = when (shiftState) {
-            ShiftState.OFF -> action.lower
-            ShiftState.SHIFT, ShiftState.CAPS_LOCK -> action.upper
-          }
-          val isNumberOrSymbol = action.lower.firstOrNull()?.isLetter() != true
+          val display = displayedCharacter ?: action.lower
+          val isNumberOrSymbol = displayedChar == null || !displayedChar.isLetter()
           val baseFontSize = when {
-            isTopNumberRow -> 21f * 1.2f
-            isNumberOrSymbol -> 22f * 1.2f
-            else -> 21f * 1.2f
+            isTopNumberRow -> 25.2f
+            isNumberOrSymbol -> 26.4f
+            isXHeightLower -> 32.0f
+            isShortAscenderOrDescender -> 27.6f
+            else -> 25.2f
           }
           val scaledFontSize = baseFontSize * contentScale
           Text(
@@ -517,7 +534,7 @@ private fun KeyboardKeycap(
             fontFamily = SpaceGroteskFontFamily,
             fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
             fontSize = scaledFontSize.sp,
-            lineHeight = (scaledFontSize * 1.05f).sp,
+            lineHeight = scaledFontSize.sp,
             maxLines = 1,
           )
         }

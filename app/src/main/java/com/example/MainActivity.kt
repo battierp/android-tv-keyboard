@@ -11,17 +11,43 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -29,8 +55,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.companion.CompanionViewModel
 import com.example.ui.companion.UnifiedSettingsScreen
+import com.example.ui.theme.CyanElectric
+import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LuminaKeysTheme
 import com.example.ui.theme.ObsidianDeep
+import com.example.ui.theme.ObsidianElevated
+import com.example.ui.theme.SpaceGroteskFontFamily
+import com.example.ui.theme.TextPrimary
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
 
@@ -130,9 +162,16 @@ fun LuminaCompanionApp(
     }
   }
 
+  var showLaunchSplash by remember(requestMicPermissionOnLaunch) {
+    mutableStateOf(!requestMicPermissionOnLaunch)
+  }
+
   LaunchedEffect(requestMicPermissionOnLaunch) {
     if (requestMicPermissionOnLaunch) {
       micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    } else if (showLaunchSplash) {
+      delay(950L)
+      showLaunchSplash = false
     }
   }
 
@@ -167,6 +206,65 @@ fun LuminaCompanionApp(
         },
         onGrantInstallPermissionClick = { viewModel.openInstallUnknownAppsSettings(context) },
         onRetryInstallClick = { viewModel.retryPendingInstall(context) },
+      )
+
+      AnimatedVisibility(
+        visible = showLaunchSplash,
+        exit = fadeOut(animationSpec = tween(durationMillis = 280)),
+        modifier = Modifier.fillMaxSize(),
+      ) {
+        LuminaSplashOverlay()
+      }
+    }
+  }
+}
+
+@Composable
+private fun LuminaSplashOverlay() {
+  Box(
+    modifier = Modifier
+      .fillMaxSize()
+      .background(ObsidianDeep),
+    contentAlignment = Alignment.Center,
+  ) {
+    Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.Center,
+    ) {
+      Image(
+        painter = painterResource(id = R.drawable.img_lumina_logo_1796563192143),
+        contentDescription = stringResource(R.string.app_name),
+        contentScale = ContentScale.Fit,
+        modifier = Modifier
+          .size(196.dp)
+          .clip(RoundedCornerShape(28.dp)),
+      )
+      Spacer(modifier = Modifier.height(14.dp))
+      Text(
+        text = stringResource(R.string.app_name),
+        color = TextPrimary,
+        fontFamily = SpaceGroteskFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 34.sp,
+        style = MaterialTheme.typography.displaySmall,
+      )
+      Spacer(modifier = Modifier.height(18.dp))
+      Text(
+        text = "LOADING",
+        color = CyanElectric,
+        fontFamily = JetBrainsMonoFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        letterSpacing = 5.sp,
+      )
+      Spacer(modifier = Modifier.height(10.dp))
+      LinearProgressIndicator(
+        color = CyanElectric,
+        trackColor = ObsidianElevated,
+        modifier = Modifier
+          .width(156.dp)
+          .height(3.dp)
+          .clip(RoundedCornerShape(2.dp)),
       )
     }
   }

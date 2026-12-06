@@ -15,6 +15,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -350,7 +351,9 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   private fun launchApkInstaller(context: Context, apkFile: File) {
-    AppUpdateReceiver.markPendingAutoLaunch(context)
+    val appContext = context.applicationContext
+    AppUpdateReceiver.markPendingAutoLaunch(appContext)
+    showAutoRelaunchToast(appContext)
     _statusState.update { it.copy(updateInstallState = UpdateInstallState.PreparingInstaller) }
     viewModelScope.launch {
       try {
@@ -395,13 +398,21 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
           }
         }
       } catch (_: Exception) {
-        fallbackViewInstaller(context, apkFile)
+        fallbackViewInstaller(context, apkFile, showToast = false)
       }
     }
   }
 
-  private fun fallbackViewInstaller(context: Context, apkFile: File) {
-    AppUpdateReceiver.markPendingAutoLaunch(context)
+  private fun fallbackViewInstaller(
+    context: Context,
+    apkFile: File,
+    showToast: Boolean = true,
+  ) {
+    val appContext = context.applicationContext
+    AppUpdateReceiver.markPendingAutoLaunch(appContext)
+    if (showToast) {
+      showAutoRelaunchToast(appContext)
+    }
     try {
       val contentUri = FileProvider.getUriForFile(
         context,
@@ -419,7 +430,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
       (activity ?: context).startActivity(installIntent)
       _statusState.update { it.copy(updateInstallState = UpdateInstallState.ReadyToInstall) }
     } catch (e: Exception) {
-      AppUpdateReceiver.clearPendingAutoLaunch(context)
+      AppUpdateReceiver.clearPendingAutoLaunch(appContext)
       _statusState.update {
         it.copy(
           updateInstallState = UpdateInstallState.Error(
@@ -428,6 +439,14 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         )
       }
     }
+  }
+
+  private fun showAutoRelaunchToast(context: Context) {
+    Toast.makeText(
+      context.applicationContext,
+      "Lumina Keys will relaunch automatically in a few seconds after installing",
+      Toast.LENGTH_LONG,
+    ).show()
   }
 
   private tailrec fun findActivity(context: Context): Activity? {
