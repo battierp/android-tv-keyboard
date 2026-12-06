@@ -201,6 +201,7 @@ object TvKeyboardLayout {
   private fun letterKey(ch: String): KeySpec = KeySpec(
     id = "key_$ch",
     primaryLabel = ch,
+    secondaryHint = ch.uppercase(),
     action = KeyAction.Character(
       lower = ch,
       upper = ch.uppercase(),

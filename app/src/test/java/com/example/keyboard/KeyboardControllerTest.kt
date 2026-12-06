@@ -471,13 +471,14 @@ class KeyboardControllerTest {
     val target = FakeTextTarget()
     controller.attachTarget(target)
 
-    // Verify every letter key defines its capitalized alternate popup
+    // Verify every letter key defines its capitalized alternate popup and top-right preview hint
     val letterKeys = TvKeyboardLayout.rows.flatten().filter {
       it.id.startsWith("key_") && it.primaryLabel.length == 1 && it.primaryLabel[0].isLetter()
     }
     assertEquals(26, letterKeys.size)
     letterKeys.forEach { key ->
       val action = key.action as KeyAction.Character
+      assertEquals(key.primaryLabel.uppercase(), key.secondaryHint)
       assertEquals(listOf(key.primaryLabel.uppercase()), action.popupAlternates)
     }
 

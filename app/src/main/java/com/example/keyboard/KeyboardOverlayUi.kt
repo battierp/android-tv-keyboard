@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -459,12 +460,12 @@ private fun KeyboardKeycap(
         shape = shape,
       ),
   ) {
-    // Secondary symbol preview: scales proportionally with KeyDensity
+    // Secondary symbol/capital preview: scales proportionally with KeyDensity
     if (keySpec.secondaryHint != null) {
       val hintBaseSize = when {
         isTopNumberRow -> 15f
         keySpec.secondaryHint.length > 1 -> 9.5f
-        else -> 11f
+        else -> 11.5f
       }
       Text(
         text = keySpec.secondaryHint,
@@ -476,23 +477,26 @@ private fun KeyboardKeycap(
         modifier = Modifier
           .align(Alignment.TopEnd)
           .padding(
-            top = if (isTopNumberRow) 1.dp else 2.dp,
+            top = if (isTopNumberRow) 1.dp else 1.5.dp,
             end = (6f * contentScale).coerceAtLeast(4f).dp,
           ),
       )
     }
 
-    // Center / Bottom-Start key content
-    val hasTopNumberPreview = isTopNumberRow && keySpec.secondaryHint != null
+    // Center / Quarter-left key content (split difference between left and center when preview is present)
+    val hasTopRightPreview = keySpec.secondaryHint != null
     Box(
       modifier = Modifier
         .matchParentSize()
         .padding(
-          start = if (hasTopNumberPreview) (8f * contentScale).coerceAtLeast(5f).dp else 4.dp,
-          end = 4.dp,
-          bottom = if (hasTopNumberPreview) 2.dp else 0.dp,
+          horizontal = if (hasTopRightPreview) (6f * contentScale).coerceAtLeast(4f).dp else 4.dp,
+          vertical = if (hasTopRightPreview) 1.dp else 0.dp,
         ),
-      contentAlignment = if (hasTopNumberPreview) Alignment.BottomStart else Alignment.Center,
+      contentAlignment = if (hasTopRightPreview) {
+        BiasAlignment(horizontalBias = -0.5f, verticalBias = 0.2f)
+      } else {
+        Alignment.Center
+      },
     ) {
       when (val action = keySpec.action) {
         is KeyAction.Character -> {
@@ -500,13 +504,20 @@ private fun KeyboardKeycap(
             ShiftState.OFF -> action.lower
             ShiftState.SHIFT, ShiftState.CAPS_LOCK -> action.upper
           }
+          val isNumberOrSymbol = action.lower.firstOrNull()?.isLetter() != true
+          val baseFontSize = when {
+            isTopNumberRow -> 21f * 1.2f
+            isNumberOrSymbol -> 22f * 1.2f
+            else -> 22f
+          }
+          val scaledFontSize = baseFontSize * contentScale
           Text(
             text = display,
             color = keyTextColor,
             fontFamily = SpaceGroteskFontFamily,
             fontWeight = if (isFocused) FontWeight.Bold else FontWeight.Medium,
-            fontSize = ((if (hasTopNumberPreview) 21f else 22f) * contentScale).sp,
-            lineHeight = (23f * contentScale).sp,
+            fontSize = scaledFontSize.sp,
+            lineHeight = (scaledFontSize * 1.05f).sp,
             maxLines = 1,
           )
         }
@@ -516,7 +527,7 @@ private fun KeyboardKeycap(
             color = if (isFocused) accentColor else TextPrimary,
             fontFamily = JetBrainsMonoFontFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = (14f * contentScale).sp,
+            fontSize = (14f * 1.2f * contentScale).sp,
             maxLines = 1,
           )
         }
