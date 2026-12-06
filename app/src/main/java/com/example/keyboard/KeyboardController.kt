@@ -114,13 +114,7 @@ class KeyboardController(
       return
     }
     if (state.focusZone == FocusZone.SUGGESTIONS) {
-      // Wrap to bottom row
-      val targetRow = TvKeyboardLayout.rows.lastIndex
-      val normX = preferredNormalizedX ?: 0.5f
-      val targetCol = closestColForNormalizedX(targetRow, normX)
-      _uiState.update {
-        it.copy(focusZone = FocusZone.KEYS, focusedRow = targetRow, focusedCol = targetCol)
-      }
+      // Vertical wrap-around disabled: stay on suggestions bar
       return
     }
     if (state.focusedRow == 0) {
@@ -132,15 +126,8 @@ class KeyboardController(
         _uiState.update {
           it.copy(focusZone = FocusZone.SUGGESTIONS, focusedSuggestionIndex = mappedIdx)
         }
-      } else {
-        val targetRow = TvKeyboardLayout.rows.lastIndex
-        val normX = preferredNormalizedX ?: normalizedCenterX(0, state.focusedCol)
-        preferredNormalizedX = normX
-        val targetCol = closestColForNormalizedX(targetRow, normX)
-        _uiState.update {
-          it.copy(focusZone = FocusZone.KEYS, focusedRow = targetRow, focusedCol = targetCol)
-        }
       }
+      // Vertical wrap-around disabled: stay on top row when suggestions bar is empty/off
       return
     }
     val nextRow = state.focusedRow - 1
@@ -181,18 +168,7 @@ class KeyboardController(
       return
     }
     if (state.focusedRow >= TvKeyboardLayout.rows.lastIndex) {
-      val count = topBarItemCount()
-      if (count > 0) {
-        _uiState.update {
-          it.copy(
-            focusZone = FocusZone.SUGGESTIONS,
-            focusedSuggestionIndex = it.focusedSuggestionIndex.coerceIn(0, count - 1),
-          )
-        }
-      } else {
-        val nextCol = closestColForNormalizedX(0, preferredNormalizedX ?: 0.5f)
-        _uiState.update { it.copy(focusedRow = 0, focusedCol = nextCol) }
-      }
+      // Vertical wrap-around disabled: stay on bottom row
       return
     }
     val nextRow = state.focusedRow + 1

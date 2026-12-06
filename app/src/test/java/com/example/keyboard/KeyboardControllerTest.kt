@@ -296,7 +296,7 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `bottom row voice and settings keys work and top focus wraps when suggestions are disabled`() = runTest {
+  fun `bottom row voice and settings keys work and keyboard wraps horizontally without wrapping vertically`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
     val target = FakeTextTarget()
@@ -312,12 +312,41 @@ class KeyboardControllerTest {
     controller.onKeyPressDown(4, 2); controller.onKeyPressUp(4, 2)
     assertEquals(1, target.settingsOpened)
 
-    // Disable suggestions -> Move Up from row 0 wraps directly to row 4 (no empty top bar)
+    // Disable suggestions -> Move Up from row 0 stays put on row 0 (no vertical wrap)
     controller.settings = KeyboardSettings(showSuggestions = false)
-    controller.focusKeyAt(0, 0)
+    controller.focusKeyAt(0, 3)
     controller.moveFocusUp()
     assertEquals(FocusZone.KEYS, controller.uiState.value.focusZone)
+    assertEquals(0, controller.uiState.value.focusedRow)
+    assertEquals(3, controller.uiState.value.focusedCol)
+
+    // Move Down from bottom row 4 stays put on row 4 (no vertical wrap)
+    controller.focusKeyAt(4, 4)
+    controller.moveFocusDown()
+    assertEquals(FocusZone.KEYS, controller.uiState.value.focusZone)
     assertEquals(4, controller.uiState.value.focusedRow)
+    assertEquals(4, controller.uiState.value.focusedCol)
+
+    // Horizontal wrap-around remains enabled
+    controller.focusKeyAt(1, 0)
+    controller.moveFocusLeft()
+    assertEquals(1, controller.uiState.value.focusedRow)
+    assertEquals(9, controller.uiState.value.focusedCol)
+    controller.moveFocusRight()
+    assertEquals(1, controller.uiState.value.focusedRow)
+    assertEquals(0, controller.uiState.value.focusedCol)
+
+    // With suggestions active, Up into suggestions stays on suggestions (no wrap to bottom)
+    controller.settings = KeyboardSettings(showSuggestions = true)
+    controller.onKeyPressDown(4, 4); controller.onKeyPressUp(4, 4) // space
+    controller.onKeyPressDown(3, 6); controller.onKeyPressUp(3, 6) // n
+    controller.onKeyPressDown(1, 2); controller.onKeyPressUp(1, 2) // e
+    assertTrue(controller.uiState.value.suggestions.isNotEmpty())
+    controller.focusKeyAt(0, 0)
+    controller.moveFocusUp()
+    assertEquals(FocusZone.SUGGESTIONS, controller.uiState.value.focusZone)
+    controller.moveFocusUp()
+    assertEquals(FocusZone.SUGGESTIONS, controller.uiState.value.focusZone)
   }
 
   @Test
