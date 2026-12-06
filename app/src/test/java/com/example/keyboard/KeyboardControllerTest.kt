@@ -339,12 +339,16 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `overlay opacity presets provide 60, 75, and 90 percent transparency levels`() {
-    assertEquals("Glass (60%)", OverlayOpacity.TRANSLUCENT.label)
-    assertEquals(0.60f, OverlayOpacity.TRANSLUCENT.alpha, 0.001f)
-    assertEquals("Obsidian (75%)", OverlayOpacity.BALANCED.label)
-    assertEquals(0.75f, OverlayOpacity.BALANCED.alpha, 0.001f)
-    assertEquals("Deep Solid (90%)", OverlayOpacity.SOLID.label)
-    assertEquals(0.90f, OverlayOpacity.SOLID.alpha, 0.001f)
+  fun `overlay opacity presets provide 65, 80, and 95 percent transparency levels with 95 and standard as default`() {
+    val defaults = KeyboardSettings()
+    assertEquals(OverlayOpacity.SOLID, defaults.overlayOpacity)
+    assertEquals(KeyDensity.STANDARD, defaults.keyDensity)
+
+    assertEquals("Glass (65%)", OverlayOpacity.TRANSLUCENT.label)
+    assertEquals(0.65f, OverlayOpacity.TRANSLUCENT.alpha, 0.001f)
+    assertEquals("Obsidian (80%)", OverlayOpacity.BALANCED.label)
+    assertEquals(0.80f, OverlayOpacity.BALANCED.alpha, 0.001f)
+    assertEquals("Deep Solid (95%)", OverlayOpacity.SOLID.label)
+    assertEquals(0.95f, OverlayOpacity.SOLID.alpha, 0.001f)
   }
 }

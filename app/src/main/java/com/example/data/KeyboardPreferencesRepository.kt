@@ -26,7 +26,7 @@ class KeyboardPreferencesRepository(private val context: Context) {
   val settingsFlow: Flow<KeyboardSettings> = context.keyboardDataStore.data.map { prefs ->
     KeyboardSettings(
       keyTextColor = enumValueOfOrDefault(prefs[Keys.KEY_TEXT_COLOR], KeyTextColor.CRISP_WHITE),
-      overlayOpacity = enumValueOfOrDefault(prefs[Keys.OVERLAY_OPACITY], OverlayOpacity.TRANSLUCENT),
+      overlayOpacity = enumValueOfOrDefault(prefs[Keys.OVERLAY_OPACITY], OverlayOpacity.SOLID),
       keyDensity = enumValueOfOrDefault(prefs[Keys.KEY_DENSITY], KeyDensity.STANDARD),
       showSuggestions = prefs[Keys.SHOW_SUGGESTIONS] ?: true,
     )

@@ -26,6 +26,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.MainActivity
+import com.example.R
 import com.example.data.KeyboardPreferencesRepository
 import com.example.data.KeyboardSettings
 import com.example.keyboard.ImeActionLabel
@@ -33,6 +34,7 @@ import com.example.keyboard.KeyboardController
 import com.example.keyboard.KeyboardOverlayUi
 import com.example.keyboard.TextInputTarget
 import com.example.ui.theme.LuminaKeysTheme
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +56,7 @@ class TvKeyboardService : InputMethodService() {
   private var isListeningVoice = false
 
   override fun onCreate() {
-    setTheme(android.R.style.Theme_DeviceDefault_InputMethod)
+    setTheme(R.style.Theme_LuminaKeys_Ime)
     super.onCreate()
     lifecycleOwner.onCreate()
     preferencesRepository = KeyboardPreferencesRepository(applicationContext)
@@ -121,19 +123,40 @@ class TvKeyboardService : InputMethodService() {
 
   override fun onComputeInsets(outInsets: Insets) {
     super.onComputeInsets(outInsets)
-    val settings = settingsState.value
-    val contentScale = settings.keyDensity.contentScale
-    val requiredAboveRow0Dp = 38f * contentScale + 19f
-    val panelAboveRow0Dp = 8f + if (settings.showSuggestions) 39f else 0f
-    val headroomDp = (requiredAboveRow0Dp - panelAboveRow0Dp).coerceAtLeast(0f)
-    if (headroomDp > 0f) {
-      val headroomPx = (headroomDp * resources.displayMetrics.density).toInt()
-      val maxBottom = window?.window?.decorView?.height ?: Int.MAX_VALUE
-      outInsets.contentTopInsets = (outInsets.contentTopInsets + headroomPx).coerceAtMost(maxBottom)
-      outInsets.visibleTopInsets = (outInsets.visibleTopInsets + headroomPx).coerceAtMost(maxBottom)
+    val decor = window?.window?.decorView
+    val decorWidth = decor?.width ?: 0
+    val decorHeight = decor?.height ?: 0
+    if (decorHeight <= 0 || decorWidth <= 0) {
+      return
     }
-    if (controller.uiState.value.miniPopup != null) {
-      outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_FRAME
+
+    // Float as a true translucent overlay over the full underlying TV app window (like Play Store)
+    // so Android never shrinks or crops the app window above the keyboard and leaves black bars
+    // behind or on the left/right sides.
+    outInsets.contentTopInsets = decorHeight
+    outInsets.visibleTopInsets = decorHeight
+
+    val composeView = inputComposeView
+    if (composeView != null && composeView.height > 0) {
+      val settings = settingsState.value
+      val contentScale = settings.keyDensity.contentScale
+      val requiredAboveRow0Dp = 38f * contentScale + 19f
+      val panelAboveRow0Dp = 8f + if (settings.showSuggestions) 39f else 0f
+      val headroomDp = (requiredAboveRow0Dp - panelAboveRow0Dp).coerceAtLeast(0f)
+      val headroomPx = if (controller.uiState.value.miniPopup != null) {
+        0
+      } else {
+        (headroomDp * resources.displayMetrics.density).roundToInt()
+      }
+
+      val loc = IntArray(2)
+      composeView.getLocationInWindow(loc)
+      val panelWidthPx = (decorWidth * settings.keyDensity.widthFraction).roundToInt()
+      val leftPx = ((decorWidth - panelWidthPx) / 2).coerceAtLeast(0)
+      val topPx = (loc[1] + headroomPx).coerceIn(0, decorHeight)
+      val bottomPx = (loc[1] + composeView.height).coerceIn(topPx, decorHeight)
+      outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+      outInsets.touchableRegion.set(leftPx, topPx, leftPx + panelWidthPx, bottomPx)
     }
   }
 
@@ -142,9 +165,14 @@ class TvKeyboardService : InputMethodService() {
       win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
       win.setFormat(PixelFormat.TRANSLUCENT)
       win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+      win.setDimAmount(0f)
       win.decorView.setBackgroundColor(Color.TRANSPARENT)
     }
-    inputComposeView?.setBackgroundColor(Color.TRANSPARENT)
+    var current: View? = inputComposeView
+    while (current != null) {
+      current.setBackgroundColor(Color.TRANSPARENT)
+      current = current.parent as? View
+    }
   }
 
   override fun onFinishInputView(finishingInput: Boolean) {
