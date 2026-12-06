@@ -2,11 +2,11 @@
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/obsidian_bg" />
     <item
-        android:width="240dp"
-        android:height="240dp"
+        android:width="300dp"
+        android:height="300dp"
         android:gravity="center">
         <bitmap
             android:gravity="fill"
-            android:src="@drawable/img_lumina_logo_1796563192143" />
+            android:src="@drawable/img_lumina_splash_1796564114742" />
     </item>
 </layer-list>
