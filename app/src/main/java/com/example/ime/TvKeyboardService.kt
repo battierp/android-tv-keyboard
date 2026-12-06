@@ -17,6 +17,8 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
@@ -40,7 +42,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 
 class TvKeyboardService : InputMethodService() {
@@ -54,6 +58,8 @@ class TvKeyboardService : InputMethodService() {
   private var currentEditorInfo: EditorInfo? = null
   private var speechRecognizer: SpeechRecognizer? = null
   private var isListeningVoice = false
+  private var consumedBackForPopup = false
+  private var registeredPopupBackCallback: OnBackInvokedCallback? = null
 
   override fun onCreate() {
     setTheme(R.style.Theme_LuminaKeys_Ime)
@@ -67,6 +73,14 @@ class TvKeyboardService : InputMethodService() {
         settingsState.value = updated
         controller.settings = updated
         inputComposeView?.requestLayout()
+      }
+      .launchIn(serviceScope)
+
+    controller.uiState
+      .map { it.miniPopup != null }
+      .distinctUntilChanged()
+      .onEach { popupActive ->
+        updatePopupBackInterceptor(popupActive)
       }
       .launchIn(serviceScope)
   }
@@ -119,6 +133,31 @@ class TvKeyboardService : InputMethodService() {
   override fun onWindowShown() {
     super.onWindowShown()
     ensureTransparentImeWindow()
+    updatePopupBackInterceptor(controller.uiState.value.miniPopup != null)
+  }
+
+  override fun onWindowHidden() {
+    updatePopupBackInterceptor(false)
+    super.onWindowHidden()
+  }
+
+  private fun updatePopupBackInterceptor(popupActive: Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val dispatcher = window?.window?.onBackInvokedDispatcher ?: return
+    if (popupActive) {
+      if (registeredPopupBackCallback == null) {
+        val callback = OnBackInvokedCallback {
+          controller.dismissMiniPopup()
+        }
+        registeredPopupBackCallback = callback
+        dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+      }
+    } else {
+      registeredPopupBackCallback?.let { callback ->
+        runCatching { dispatcher.unregisterOnBackInvokedCallback(callback) }
+        registeredPopupBackCallback = null
+      }
+    }
   }
 
   override fun onComputeInsets(outInsets: Insets) {
@@ -176,6 +215,8 @@ class TvKeyboardService : InputMethodService() {
   }
 
   override fun onFinishInputView(finishingInput: Boolean) {
+    consumedBackForPopup = false
+    updatePopupBackInterceptor(false)
     stopVoiceRecognition(resetUi = true)
     controller.cancelPress()
     controller.dismissMiniPopup()
@@ -184,6 +225,7 @@ class TvKeyboardService : InputMethodService() {
   }
 
   override fun onDestroy() {
+    updatePopupBackInterceptor(false)
     stopVoiceRecognition(resetUi = false)
     speechRecognizer?.destroy()
     speechRecognizer = null
@@ -243,10 +285,14 @@ class TvKeyboardService : InputMethodService() {
         true
       }
       KeyEvent.KEYCODE_BACK -> {
-        if (event.repeatCount == 0) {
-          controller.handleBackPressed()
+        if (event.repeatCount == 0 && controller.dismissMiniPopup()) {
+          consumedBackForPopup = true
+          true
+        } else if (consumedBackForPopup) {
+          true
+        } else {
+          super.onKeyDown(keyCode, event)
         }
-        true
       }
       else -> super.onKeyDown(keyCode, event)
     }
@@ -268,8 +314,15 @@ class TvKeyboardService : InputMethodService() {
       KeyEvent.KEYCODE_DPAD_LEFT,
       KeyEvent.KEYCODE_DPAD_RIGHT,
       KeyEvent.KEYCODE_MEDIA_REWIND,
-      KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
-      KeyEvent.KEYCODE_BACK -> true
+      KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> true
+      KeyEvent.KEYCODE_BACK -> {
+        if (consumedBackForPopup) {
+          consumedBackForPopup = false
+          true
+        } else {
+          super.onKeyUp(keyCode, event)
+        }
+      }
       else -> super.onKeyUp(keyCode, event)
     }
   }

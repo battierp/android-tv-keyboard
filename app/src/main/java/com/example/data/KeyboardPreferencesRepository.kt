@@ -28,7 +28,7 @@ class KeyboardPreferencesRepository(private val context: Context) {
       keyTextColor = enumValueOfOrDefault(prefs[Keys.KEY_TEXT_COLOR], KeyTextColor.CRISP_WHITE),
       overlayOpacity = enumValueOfOrDefault(prefs[Keys.OVERLAY_OPACITY], OverlayOpacity.SOLID),
       keyDensity = enumValueOfOrDefault(prefs[Keys.KEY_DENSITY], KeyDensity.STANDARD),
-      showSuggestions = prefs[Keys.SHOW_SUGGESTIONS] ?: true,
+      showSuggestions = prefs[Keys.SHOW_SUGGESTIONS] ?: false,
     )
   }
 

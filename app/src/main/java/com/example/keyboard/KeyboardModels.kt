@@ -118,9 +118,11 @@ object TvKeyboardLayout {
       KeySpec(
         id = "key_dot",
         primaryLabel = ".",
+        secondaryHint = ".com",
         action = KeyAction.Character(
           lower = ".",
           upper = ".",
+          popupAlternates = listOf(".com"),
         ),
       ),
       KeySpec(

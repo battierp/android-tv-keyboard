@@ -225,7 +225,9 @@ fun KeyboardOverlayUi(
                   val popupRows = ((popup.options.size + cols - 1) / cols).coerceAtLeast(1)
                   val centerFrac = (weightBefore + anchorRowKeys[popup.anchorCol].weight / 2f) / totalWeight
                   val popupCellDp = 38f * contentScale
-                  val popupEstWidthPx = with(density) { (cols * (popupCellDp + 5f) + 12f).dp.toPx() }
+                  val maxOptionLen = popup.options.maxOfOrNull { it.length } ?: 1
+                  val extraWidthDp = if (maxOptionLen > 1) (maxOptionLen * 8f + 10f) * contentScale else 0f
+                  val popupEstWidthPx = with(density) { (cols * (popupCellDp + 5f) + 12f + extraWidthDp).dp.toPx() }
                   val rawX = (centerFrac * gridWidthPx - popupEstWidthPx / 2f)
                     .coerceIn(0f, (gridWidthPx - popupEstWidthPx).coerceAtLeast(0f))
                   val rowTopPx = popup.anchorRow * (keyHeightPx + rowGapPx)
@@ -441,12 +443,18 @@ private fun KeyboardKeycap(
   ) {
     // Secondary symbol preview: scales proportionally with KeyDensity
     if (keySpec.secondaryHint != null) {
+      val hintBaseSize = when {
+        isTopNumberRow -> 15f
+        keySpec.secondaryHint.length > 1 -> 9.5f
+        else -> 11f
+      }
       Text(
         text = keySpec.secondaryHint,
         color = if (isFocused) accentColor else keyTextColor.copy(alpha = 0.78f),
         fontFamily = JetBrainsMonoFontFamily,
-        fontSize = ((if (isTopNumberRow) 15f else 11f) * contentScale).sp,
+        fontSize = (hintBaseSize * contentScale).sp,
         fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
         modifier = Modifier
           .align(Alignment.TopEnd)
           .padding(
@@ -645,9 +653,11 @@ private fun MiniPopupOverlay(
           rowOptions.forEachIndexed { colIndex, symbol ->
             val flatIndex = rowIndex * cols + colIndex
             val selected = flatIndex == popup.selectedIndex
+            val isMultiChar = symbol.length > 1
             Box(
               modifier = Modifier
-                .size((38f * contentScale).dp)
+                .widthIn(min = (38f * contentScale).dp)
+                .height((38f * contentScale).dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (selected) focusedBg else KeyDefaultSurface)
                 .border(
@@ -656,6 +666,7 @@ private fun MiniPopupOverlay(
                   shape = RoundedCornerShape(8.dp),
                 )
                 .clickable { onSelect(flatIndex) }
+                .padding(horizontal = if (isMultiChar) (10f * contentScale).dp else 0.dp)
                 .testTag("mini_popup_option_$flatIndex"),
               contentAlignment = Alignment.Center,
             ) {
@@ -664,7 +675,8 @@ private fun MiniPopupOverlay(
                 color = if (selected) TextPrimary else TextSecondary,
                 fontFamily = SpaceGroteskFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = (18f * contentScale).sp,
+                fontSize = ((if (isMultiChar) 14f else 18f) * contentScale).sp,
+                maxLines = 1,
               )
             }
           }

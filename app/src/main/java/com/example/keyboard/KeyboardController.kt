@@ -194,8 +194,12 @@ class KeyboardController(
     val state = _uiState.value
     val popup = state.miniPopup
     if (popup != null) {
-      val nextIdx = (popup.selectedIndex - 1 + popup.options.size) % popup.options.size
-      _uiState.update { it.copy(miniPopup = popup.copy(selectedIndex = nextIdx)) }
+      if (popup.options.size <= 1) {
+        dismissMiniPopup()
+      } else {
+        val nextIdx = (popup.selectedIndex - 1 + popup.options.size) % popup.options.size
+        _uiState.update { it.copy(miniPopup = popup.copy(selectedIndex = nextIdx)) }
+      }
       return
     }
     if (state.focusZone == FocusZone.SUGGESTIONS) {
@@ -216,8 +220,12 @@ class KeyboardController(
     val state = _uiState.value
     val popup = state.miniPopup
     if (popup != null) {
-      val nextIdx = (popup.selectedIndex + 1) % popup.options.size
-      _uiState.update { it.copy(miniPopup = popup.copy(selectedIndex = nextIdx)) }
+      if (popup.options.size <= 1) {
+        dismissMiniPopup()
+      } else {
+        val nextIdx = (popup.selectedIndex + 1) % popup.options.size
+        _uiState.update { it.copy(miniPopup = popup.copy(selectedIndex = nextIdx)) }
+      }
       return
     }
     if (state.focusZone == FocusZone.SUGGESTIONS) {

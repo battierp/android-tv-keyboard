@@ -83,13 +83,13 @@ class KeyboardControllerTest {
       rows[3].map { it.primaryLabel },
     )
 
-    // Verify '.' and '/' no longer have popup options
+    // Verify '/' has no popup options and '.' has '.com'
     val slashAction = rows[2][9].action as KeyAction.Character
     val dotAction = rows[3][8].action as KeyAction.Character
     assertTrue(slashAction.popupAlternates.isEmpty())
-    assertTrue(dotAction.popupAlternates.isEmpty())
     assertNull(rows[2][9].secondaryHint)
-    assertNull(rows[3][8].secondaryHint)
+    assertEquals(listOf(".com"), dotAction.popupAlternates)
+    assertEquals(".com", rows[3][8].secondaryHint)
 
     // Row 4: SYM, Mic, Settings, Cursor Left, Space, Cursor Right, Primary Action
     assertEquals(7, rows[4].size)
@@ -198,6 +198,7 @@ class KeyboardControllerTest {
   fun `suggestions remain empty until typing starts and clear after selecting a word`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
+    controller.settings = KeyboardSettings(showSuggestions = true)
     val target = FakeTextTarget()
     controller.attachTarget(target)
 
@@ -339,10 +340,11 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `overlay opacity presets provide 65, 80, and 95 percent transparency levels with 95 and standard as default`() {
+  fun `overlay opacity presets provide 65, 80, and 95 percent transparency levels with 95 and standard and suggestions off as default`() {
     val defaults = KeyboardSettings()
     assertEquals(OverlayOpacity.SOLID, defaults.overlayOpacity)
     assertEquals(KeyDensity.STANDARD, defaults.keyDensity)
+    assertEquals(false, defaults.showSuggestions)
 
     assertEquals("Glass (65%)", OverlayOpacity.TRANSLUCENT.label)
     assertEquals(0.65f, OverlayOpacity.TRANSLUCENT.alpha, 0.001f)
@@ -350,5 +352,53 @@ class KeyboardControllerTest {
     assertEquals(0.80f, OverlayOpacity.BALANCED.alpha, 0.001f)
     assertEquals("Deep Solid (95%)", OverlayOpacity.SOLID.label)
     assertEquals(0.95f, OverlayOpacity.SOLID.alpha, 0.001f)
+  }
+
+  @Test
+  fun `holding period opens dot com popup and dpad left right or back cancels single-item popup`() = runTest {
+    val scope = TestScope(StandardTestDispatcher(testScheduler))
+    val controller = KeyboardController(scope)
+    var dismissedKeyboard = false
+    val target = object : TextInputTarget by FakeTextTarget() {
+      override fun dismissKeyboard() {
+        dismissedKeyboard = true
+      }
+    }
+    controller.attachTarget(target)
+
+    // Hold '.' at (3, 8) -> opens '.com' popup and tap commits '.com'
+    controller.focusKeyAt(3, 8)
+    controller.onFocusedPressDown()
+    advanceTimeBy(400)
+    runCurrent()
+    assertEquals(listOf(".com"), controller.uiState.value.miniPopup?.options)
+    controller.onFocusedPressUp()
+
+    // Pressing Left cancels single-option popup cleanly
+    controller.moveFocusLeft()
+    assertNull(controller.uiState.value.miniPopup)
+
+    // Re-open on '.' and cancel with Right
+    controller.onFocusedPressDown()
+    advanceTimeBy(400)
+    runCurrent()
+    controller.onFocusedPressUp()
+    assertNotNull(controller.uiState.value.miniPopup)
+    controller.moveFocusRight()
+    assertNull(controller.uiState.value.miniPopup)
+
+    // Re-open on '.' and press Back -> closes popup ONLY, not keyboard
+    controller.onFocusedPressDown()
+    advanceTimeBy(400)
+    runCurrent()
+    controller.onFocusedPressUp()
+    assertNotNull(controller.uiState.value.miniPopup)
+    controller.handleBackPressed()
+    assertNull(controller.uiState.value.miniPopup)
+    assertEquals(false, dismissedKeyboard)
+
+    // Press Back again with no popup -> dismisses keyboard normally
+    controller.handleBackPressed()
+    assertEquals(true, dismissedKeyboard)
   }
 }

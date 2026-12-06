@@ -799,6 +799,18 @@ fun UnifiedSettingsScreen(
           val hasUpdateActionButton = release != null && release.isNewerThanCurrent && release.apkDownloadUrl != null
           val checkUpdatesRequester = remember { FocusRequester() }
           val downloadUpdateRequester = remember { FocusRequester() }
+          var moveFocusToUpdateOnCheck by remember { mutableStateOf(false) }
+
+          LaunchedEffect(hasUpdateActionButton, isChecking, moveFocusToUpdateOnCheck) {
+            if (moveFocusToUpdateOnCheck && !isChecking) {
+              if (hasUpdateActionButton) {
+                downloadUpdateRequester.requestFocus()
+                moveFocusToUpdateOnCheck = false
+              } else if (statusState.updateCheckResult !is UpdateCheckResult.Idle) {
+                moveFocusToUpdateOnCheck = false
+              }
+            }
+          }
 
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -806,7 +818,10 @@ fun UnifiedSettingsScreen(
           ) {
             GoldFocusableWrapper(shape = RoundedCornerShape(24.dp)) { focusModifier ->
               Button(
-                onClick = onCheckForUpdatesClick,
+                onClick = {
+                  moveFocusToUpdateOnCheck = true
+                  onCheckForUpdatesClick()
+                },
                 colors = ButtonDefaults.buttonColors(
                   containerColor = accentColor,
                   contentColor = ObsidianDeep,

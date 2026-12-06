@@ -34,5 +34,5 @@ data class KeyboardSettings(
   val keyTextColor: KeyTextColor = KeyTextColor.CRISP_WHITE,
   val overlayOpacity: OverlayOpacity = OverlayOpacity.SOLID,
   val keyDensity: KeyDensity = KeyDensity.STANDARD,
-  val showSuggestions: Boolean = true,
+  val showSuggestions: Boolean = false,
 )
