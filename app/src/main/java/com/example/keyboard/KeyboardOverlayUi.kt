@@ -85,6 +85,8 @@ import kotlin.math.roundToInt
 
 private val X_HEIGHT_LOWER_CHARS = setOf('a', 'c', 'e', 'm', 'n', 'o', 'r', 's', 'u', 'v', 'w', 'x', 'z')
 private val SHORT_ASCENDER_OR_DESCENDER_CHARS = setOf('g', 'p', 'q', 't', 'y')
+private val WIDE_LETTER_KEYS = setOf('m', 'w')
+private val NARROW_LETTER_KEYS = setOf('c', 'f', 'i', 'j', 'l', 'r', 's', 't', 'v', 'z')
 
 @Composable
 fun KeyboardOverlayUi(
@@ -463,11 +465,16 @@ private fun KeyboardKeycap(
         shape = shape,
       ),
   ) {
-    // Secondary symbol/capital preview: scales proportionally with KeyDensity
+    // Secondary symbol/capital preview: scales proportionally with KeyDensity and available key space
     if (keySpec.secondaryHint != null) {
+      val baseKeyChar = keySpec.primaryLabel.firstOrNull()?.lowercaseChar()
+      val isSingleLetterHint = keySpec.secondaryHint.length == 1 && baseKeyChar != null && baseKeyChar.isLetter()
       val hintBaseSize = when {
         isTopNumberRow -> 15f
         keySpec.secondaryHint.length > 1 -> 9.5f
+        isSingleLetterHint && baseKeyChar in WIDE_LETTER_KEYS -> 11.0f
+        isSingleLetterHint && baseKeyChar in NARROW_LETTER_KEYS -> 17.25f
+        isSingleLetterHint -> 15.5f
         else -> 11.5f
       }
       Text(
@@ -475,12 +482,13 @@ private fun KeyboardKeycap(
         color = if (isFocused) accentColor else keyTextColor.copy(alpha = 0.78f),
         fontFamily = JetBrainsMonoFontFamily,
         fontSize = (hintBaseSize * contentScale).sp,
+        lineHeight = (hintBaseSize * 1.05f * contentScale).sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         modifier = Modifier
           .align(Alignment.TopEnd)
           .padding(
-            top = if (isTopNumberRow) 1.dp else 1.5.dp,
+            top = if (isTopNumberRow || hintBaseSize >= 15f) 1.dp else 1.5.dp,
             end = (6f * contentScale).coerceAtLeast(4f).dp,
           ),
       )
