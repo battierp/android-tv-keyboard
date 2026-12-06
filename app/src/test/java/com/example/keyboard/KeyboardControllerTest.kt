@@ -463,4 +463,43 @@ class KeyboardControllerTest {
     controller.handleBackPressed()
     assertEquals(true, dismissedKeyboard)
   }
+
+  @Test
+  fun `holding any letter opens capitalized popup and commits uppercase letter on up then center`() = runTest {
+    val scope = TestScope(StandardTestDispatcher(testScheduler))
+    val controller = KeyboardController(scope)
+    val target = FakeTextTarget()
+    controller.attachTarget(target)
+
+    // Verify every letter key defines its capitalized alternate popup
+    val letterKeys = TvKeyboardLayout.rows.flatten().filter {
+      it.id.startsWith("key_") && it.primaryLabel.length == 1 && it.primaryLabel[0].isLetter()
+    }
+    assertEquals(26, letterKeys.size)
+    letterKeys.forEach { key ->
+      val action = key.action as KeyAction.Character
+      assertEquals(listOf(key.primaryLabel.uppercase()), action.popupAlternates)
+    }
+
+    // Hold 'q' (row 1, col 0) -> opens ['Q'] popup with focus on 'q' (-1)
+    controller.focusKeyAt(1, 0)
+    controller.onFocusedPressDown()
+    advanceTimeBy(400)
+    runCurrent()
+
+    val popup = controller.uiState.value.miniPopup
+    assertNotNull(popup)
+    assertEquals(listOf("Q"), popup!!.options)
+    assertEquals(-1, popup.selectedIndex)
+
+    // Release hold, press UP to select 'Q', press Center to commit "Q"
+    controller.onFocusedPressUp()
+    controller.moveFocusUp()
+    assertEquals(0, controller.uiState.value.miniPopup?.selectedIndex)
+    controller.onFocusedPressDown()
+    controller.onFocusedPressUp()
+
+    assertNull(controller.uiState.value.miniPopup)
+    assertEquals("Q", target.buffer.toString())
+  }
 }

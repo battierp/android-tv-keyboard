@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity() {
     val requestMicPermission = intent?.getBooleanExtra(EXTRA_REQUEST_MIC_PERMISSION, false) == true
     val companionViewModel = ViewModelProvider(this)[CompanionViewModel::class.java]
     handleInstallStatusIntent(intent, companionViewModel)
+    handleJustUpdatedIntent(intent)
 
     setContent {
       LuminaKeysTheme {
@@ -57,6 +58,18 @@ class MainActivity : ComponentActivity() {
     setIntent(intent)
     val companionViewModel = ViewModelProvider(this)[CompanionViewModel::class.java]
     handleInstallStatusIntent(intent, companionViewModel)
+    handleJustUpdatedIntent(intent)
+  }
+
+  private fun handleJustUpdatedIntent(intent: Intent?) {
+    if (intent?.getBooleanExtra(EXTRA_JUST_UPDATED, false) == true) {
+      intent.removeExtra(EXTRA_JUST_UPDATED)
+      Toast.makeText(
+        this,
+        "Updated Lumina Keys to v${BuildConfig.VERSION_NAME}",
+        Toast.LENGTH_SHORT,
+      ).show()
+    }
   }
 
   private fun handleInstallStatusIntent(intent: Intent?, viewModel: CompanionViewModel) {
@@ -84,6 +97,7 @@ class MainActivity : ComponentActivity() {
   companion object {
     const val EXTRA_START_DESTINATION = "extra_start_destination"
     const val EXTRA_REQUEST_MIC_PERMISSION = "extra_request_mic_permission"
+    const val EXTRA_JUST_UPDATED = "extra_just_updated"
     const val ROUTE_SETTINGS = "settings"
     const val ACTION_PACKAGE_INSTALL_STATUS = "com.example.ACTION_PACKAGE_INSTALL_STATUS"
   }

@@ -18,6 +18,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.AppUpdateReceiver
 import com.example.BuildConfig
 import com.example.MainActivity
 import com.example.data.GitHubUpdater
@@ -318,9 +319,11 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
         _statusState.update { it.copy(updateInstallState = UpdateInstallState.ReadyToInstall) }
       }
       PackageInstaller.STATUS_FAILURE_ABORTED -> {
+        AppUpdateReceiver.clearPendingAutoLaunch(getApplication())
         _statusState.update { it.copy(updateInstallState = UpdateInstallState.DownloadedReady) }
       }
       else -> {
+        AppUpdateReceiver.clearPendingAutoLaunch(getApplication())
         val message = statusMessage?.takeIf { it.isNotBlank() }
           ?: "Package installation failed (code $status)."
         _statusState.update { it.copy(updateInstallState = UpdateInstallState.Error(message)) }
@@ -347,6 +350,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   private fun launchApkInstaller(context: Context, apkFile: File) {
+    AppUpdateReceiver.markPendingAutoLaunch(context)
     _statusState.update { it.copy(updateInstallState = UpdateInstallState.PreparingInstaller) }
     viewModelScope.launch {
       try {
@@ -397,6 +401,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   private fun fallbackViewInstaller(context: Context, apkFile: File) {
+    AppUpdateReceiver.markPendingAutoLaunch(context)
     try {
       val contentUri = FileProvider.getUriForFile(
         context,
@@ -414,6 +419,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
       (activity ?: context).startActivity(installIntent)
       _statusState.update { it.copy(updateInstallState = UpdateInstallState.ReadyToInstall) }
     } catch (e: Exception) {
+      AppUpdateReceiver.clearPendingAutoLaunch(context)
       _statusState.update {
         it.copy(
           updateInstallState = UpdateInstallState.Error(

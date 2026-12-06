@@ -201,6 +201,10 @@ object TvKeyboardLayout {
   private fun letterKey(ch: String): KeySpec = KeySpec(
     id = "key_$ch",
     primaryLabel = ch,
-    action = KeyAction.Character(lower = ch, upper = ch.uppercase()),
+    action = KeyAction.Character(
+      lower = ch,
+      upper = ch.uppercase(),
+      popupAlternates = listOf(ch.uppercase()),
+    ),
   )
 }
