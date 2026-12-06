@@ -56,6 +56,7 @@ data class MiniPopupState(
   val options: List<String>,
   val columns: Int = options.size.coerceAtLeast(1),
   val selectedIndex: Int = 0,
+  val canFocusAnchor: Boolean = false,
 )
 
 data class KeyboardUiState(

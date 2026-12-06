@@ -135,6 +135,7 @@ fun KeyboardOverlayUi(
       ) {
         // Static-height Suggestion / Status Strip when enabled so suggestions appearing and
         // disappearing never shift or resize the keyboard keys below.
+        val activePopup = uiState.miniPopup
         if (settings.showSuggestions) {
           SuggestionBar(
             uiState = uiState,
@@ -142,6 +143,9 @@ fun KeyboardOverlayUi(
             focusedBg = focusedBg,
             contentScale = contentScale,
             keySurfaceAlpha = keySurfaceAlpha,
+            modifier = Modifier.graphicsLayer {
+              alpha = if (activePopup != null) 0.22f else 1f
+            },
             onSuggestionClick = { controller.onSuggestionClicked(it) },
           )
         }
@@ -152,6 +156,7 @@ fun KeyboardOverlayUi(
           val gridWidthPx = with(density) { maxWidth.toPx() }
           val keyHeightPx = with(density) { keyHeight.toPx() }
           val rowGapPx = with(density) { 5.dp.toPx() }
+          val isPopupOptionFocused = activePopup != null && activePopup.selectedIndex >= 0
 
           Column(
             modifier = Modifier.fillMaxWidth(),
@@ -163,10 +168,15 @@ fun KeyboardOverlayUi(
                 horizontalArrangement = Arrangement.spacedBy((6f * contentScale).coerceAtLeast(4f).dp),
               ) {
                 rowKeys.forEachIndexed { colIdx, keySpec ->
+                  val isPopupAnchor = activePopup != null &&
+                    activePopup.anchorRow == rowIdx &&
+                    activePopup.anchorCol == colIdx
                   val isFocused = uiState.focusZone == FocusZone.KEYS &&
                     uiState.focusedRow == rowIdx &&
-                    uiState.focusedCol == colIdx
+                    uiState.focusedCol == colIdx &&
+                    !isPopupOptionFocused
                   val isPressed = uiState.activePressedKeyId == keySpec.id
+                  val isDimmed = activePopup != null && !isPopupAnchor
 
                   KeyboardKeycap(
                     keySpec = keySpec,
@@ -176,6 +186,8 @@ fun KeyboardOverlayUi(
                     isVoiceListening = uiState.isVoiceListening,
                     isFocused = isFocused,
                     isPressed = isPressed,
+                    isDimmed = isDimmed,
+                    isPopupAnchor = isPopupAnchor,
                     accentColor = accentColor,
                     focusedBg = focusedBg,
                     keyTextColor = keyTextColor,
@@ -274,13 +286,14 @@ private fun SuggestionBar(
   focusedBg: Color,
   contentScale: Float,
   keySurfaceAlpha: Float,
+  modifier: Modifier = Modifier,
   onSuggestionClick: (Int) -> Unit,
 ) {
   val suggestions = uiState.suggestions
   val isSuggestionZone = uiState.focusZone == FocusZone.SUGGESTIONS
 
   Row(
-    modifier = Modifier
+    modifier = modifier
       .fillMaxWidth()
       .height(34.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -373,6 +386,8 @@ private fun KeyboardKeycap(
   isVoiceListening: Boolean,
   isFocused: Boolean,
   isPressed: Boolean,
+  isDimmed: Boolean,
+  isPopupAnchor: Boolean,
   accentColor: Color,
   focusedBg: Color,
   keyTextColor: Color,
@@ -397,6 +412,7 @@ private fun KeyboardKeycap(
   val bgColor = when {
     isVoiceActive -> StatusWarning.copy(alpha = 0.24f)
     isFocused -> focusedBg
+    isPopupAnchor -> ObsidianElevated
     isPrimaryAction -> accentColor.copy(alpha = 0.24f)
     isShiftActive -> accentColor.copy(alpha = 0.20f)
     keySpec.isSpecial -> KeySpecialSurface.copy(alpha = keySurfaceAlpha)
@@ -406,6 +422,7 @@ private fun KeyboardKeycap(
   val borderColor = when {
     isVoiceActive -> StatusWarning
     isFocused -> accentColor
+    isPopupAnchor -> accentColor.copy(alpha = 0.55f)
     isPrimaryAction -> accentColor.copy(alpha = 0.6f)
     isShiftActive -> accentColor.copy(alpha = 0.65f)
     else -> KeyBorderSubtle
@@ -416,10 +433,11 @@ private fun KeyboardKeycap(
 
   Box(
     modifier = modifier
-      .zIndex(if (isFocused) 4f else 0f)
+      .zIndex(if (isFocused || isPopupAnchor) 4f else 0f)
       .graphicsLayer {
         scaleX = scale
         scaleY = scale
+        alpha = if (isDimmed) 0.22f else 1f
       }
       .then(
         if (isFocused) {
@@ -638,7 +656,10 @@ private fun MiniPopupOverlay(
     shape = RoundedCornerShape(12.dp),
     color = Color(0xF5151D2B),
     shadowElevation = 12.dp,
-    border = androidx.compose.foundation.BorderStroke(1.5.dp, accentColor),
+    border = androidx.compose.foundation.BorderStroke(
+      width = 1.5.dp,
+      color = if (popup.selectedIndex >= 0) accentColor else Color(0x66FFFFFF),
+    ),
     modifier = Modifier.testTag("mini_popup_overlay"),
   ) {
     Column(
@@ -659,9 +680,9 @@ private fun MiniPopupOverlay(
                 .widthIn(min = (38f * contentScale).dp)
                 .height((38f * contentScale).dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (selected) focusedBg else KeyDefaultSurface)
+                .background(if (selected) focusedBg else ObsidianElevated)
                 .border(
-                  width = if (selected) 2.dp else 1.dp,
+                  width = if (selected) 2.5.dp else 1.dp,
                   color = if (selected) accentColor else KeyBorderSubtle,
                   shape = RoundedCornerShape(8.dp),
                 )
@@ -672,7 +693,7 @@ private fun MiniPopupOverlay(
             ) {
               Text(
                 text = symbol,
-                color = if (selected) TextPrimary else TextSecondary,
+                color = if (selected) TextPrimary else TextPrimary.copy(alpha = 0.85f),
                 fontFamily = SpaceGroteskFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = ((if (isMultiChar) 14f else 18f) * contentScale).sp,

@@ -100,13 +100,17 @@ class KeyboardController(
     val state = _uiState.value
     val popup = state.miniPopup
     if (popup != null) {
-      if (popup.columns < popup.options.size && popup.selectedIndex >= popup.columns) {
+      if (popup.selectedIndex < 0) {
+        val cols = popup.columns.coerceAtLeast(1)
+        val rows = ((popup.options.size + cols - 1) / cols).coerceAtLeast(1)
+        val targetIdx = ((rows - 1) * cols).coerceIn(0, popup.options.lastIndex)
+        _uiState.update { it.copy(miniPopup = popup.copy(selectedIndex = targetIdx)) }
+      } else if (popup.columns < popup.options.size && popup.selectedIndex >= popup.columns) {
         _uiState.update {
           it.copy(miniPopup = popup.copy(selectedIndex = popup.selectedIndex - popup.columns))
         }
-      } else {
-        dismissMiniPopup()
       }
+      // Pressing UP inside an active popup never cancels it
       return
     }
     if (state.focusZone == FocusZone.SUGGESTIONS) {
@@ -150,13 +154,21 @@ class KeyboardController(
     val state = _uiState.value
     val popup = state.miniPopup
     if (popup != null) {
-      val nextIdx = popup.selectedIndex + popup.columns
-      if (popup.columns < popup.options.size && nextIdx < popup.options.size) {
-        _uiState.update {
-          it.copy(miniPopup = popup.copy(selectedIndex = nextIdx))
-        }
-      } else {
+      if (popup.selectedIndex < 0) {
         dismissMiniPopup()
+      } else {
+        val nextIdx = popup.selectedIndex + popup.columns
+        if (popup.columns < popup.options.size && nextIdx < popup.options.size) {
+          _uiState.update {
+            it.copy(miniPopup = popup.copy(selectedIndex = nextIdx))
+          }
+        } else if (popup.canFocusAnchor) {
+          _uiState.update {
+            it.copy(miniPopup = popup.copy(selectedIndex = -1))
+          }
+        } else {
+          dismissMiniPopup()
+        }
       }
       return
     }
@@ -194,7 +206,7 @@ class KeyboardController(
     val state = _uiState.value
     val popup = state.miniPopup
     if (popup != null) {
-      if (popup.options.size <= 1) {
+      if (popup.selectedIndex < 0 || popup.options.size <= 1) {
         dismissMiniPopup()
       } else {
         val nextIdx = (popup.selectedIndex - 1 + popup.options.size) % popup.options.size
@@ -220,7 +232,7 @@ class KeyboardController(
     val state = _uiState.value
     val popup = state.miniPopup
     if (popup != null) {
-      if (popup.options.size <= 1) {
+      if (popup.selectedIndex < 0 || popup.options.size <= 1) {
         dismissMiniPopup()
       } else {
         val nextIdx = (popup.selectedIndex + 1) % popup.options.size
@@ -274,12 +286,19 @@ class KeyboardController(
     val popup = state.miniPopup
     if (popup != null) {
       if (longPressTriggeredForCurrentPress) {
-        // Long-press just opened the mini-popup; keep it open so the user can see and select
+        // Long-press just opened the mini-popup; keep focus on the held key until user navigates
         longPressTriggeredForCurrentPress = false
         _uiState.update { it.copy(activePressedKeyId = null) }
-      } else {
-        // User tapped Center to confirm the selected popup item
+      } else if (popup.selectedIndex >= 0) {
+        // User navigated into the popup and tapped Center to confirm the selected alternate
         commitMiniPopupSelection(popup.selectedIndex)
+      } else {
+        // Focus is still on the held anchor key; tapping Center commits the primary key
+        val anchorKey = TvKeyboardLayout.rows.getOrNull(popup.anchorRow)?.getOrNull(popup.anchorCol)
+        dismissMiniPopup()
+        if (anchorKey != null) {
+          triggerKeyAction(anchorKey, popup.anchorRow, popup.anchorCol)
+        }
       }
       return
     }
@@ -310,7 +329,8 @@ class KeyboardController(
                   anchorCol = col,
                   options = action.popupAlternates,
                   columns = action.popupAlternates.size.coerceAtLeast(1),
-                  selectedIndex = 0,
+                  selectedIndex = -1,
+                  canFocusAnchor = true,
                 ),
               )
             }

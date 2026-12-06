@@ -103,7 +103,7 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `holding number key opens mini popup and commits shifted symbol`() = runTest {
+  fun `holding number key keeps focus on key until dpad UP selects shifted symbol`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
     val target = FakeTextTarget()
@@ -118,12 +118,19 @@ class KeyboardControllerTest {
     val popup = controller.uiState.value.miniPopup
     assertNotNull(popup)
     assertEquals(listOf("@"), popup!!.options)
-    assertEquals(0, popup.selectedIndex)
+    assertEquals(-1, popup.selectedIndex)
 
-    // Release from hold keeps popup visible; next Center tap commits '@'
+    // Release from hold keeps popup visible with focus still on held key
     controller.onFocusedPressUp()
-    assertNotNull(controller.uiState.value.miniPopup)
+    assertEquals(-1, controller.uiState.value.miniPopup?.selectedIndex)
 
+    // Press D-pad UP -> moves focus up into the '@' popup option (never cancels on UP)
+    controller.moveFocusUp()
+    assertEquals(0, controller.uiState.value.miniPopup?.selectedIndex)
+    controller.moveFocusUp()
+    assertEquals(0, controller.uiState.value.miniPopup?.selectedIndex)
+
+    // Center tap commits '@'
     controller.onFocusedPressDown()
     controller.onFocusedPressUp()
     assertNull(controller.uiState.value.miniPopup)
@@ -355,26 +362,52 @@ class KeyboardControllerTest {
   }
 
   @Test
-  fun `holding period opens dot com popup and dpad left right or back cancels single-item popup`() = runTest {
+  fun `holding period opens dot com popup, UP selects dot com, DOWN returns to period, and left right or back cancels`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
     val controller = KeyboardController(scope)
     var dismissedKeyboard = false
-    val target = object : TextInputTarget by FakeTextTarget() {
+    val fakeTarget = FakeTextTarget()
+    val target = object : TextInputTarget by fakeTarget {
       override fun dismissKeyboard() {
         dismissedKeyboard = true
       }
     }
     controller.attachTarget(target)
 
-    // Hold '.' at (3, 8) -> opens '.com' popup and tap commits '.com'
+    // Hold '.' at (3, 8) -> opens '.com' popup with focus on '.' (-1)
     controller.focusKeyAt(3, 8)
     controller.onFocusedPressDown()
     advanceTimeBy(400)
     runCurrent()
     assertEquals(listOf(".com"), controller.uiState.value.miniPopup?.options)
+    assertEquals(-1, controller.uiState.value.miniPopup?.selectedIndex)
     controller.onFocusedPressUp()
 
-    // Pressing Left cancels single-option popup cleanly
+    // Pressing UP selects '.com' (0), pressing DOWN moves back to '.' (-1), pressing DOWN again cancels
+    controller.moveFocusUp()
+    assertEquals(0, controller.uiState.value.miniPopup?.selectedIndex)
+    controller.moveFocusDown()
+    assertEquals(-1, controller.uiState.value.miniPopup?.selectedIndex)
+    controller.moveFocusDown()
+    assertNull(controller.uiState.value.miniPopup)
+
+    // Re-open on '.', press UP -> select '.com' -> Center commits ".com"
+    controller.onFocusedPressDown()
+    advanceTimeBy(400)
+    runCurrent()
+    controller.onFocusedPressUp()
+    controller.moveFocusUp()
+    controller.onFocusedPressDown()
+    controller.onFocusedPressUp()
+    assertNull(controller.uiState.value.miniPopup)
+    assertEquals(".com", fakeTarget.buffer.toString())
+
+    // Re-open on '.', pressing Left cancels cleanly
+    controller.onFocusedPressDown()
+    advanceTimeBy(400)
+    runCurrent()
+    controller.onFocusedPressUp()
+    assertNotNull(controller.uiState.value.miniPopup)
     controller.moveFocusLeft()
     assertNull(controller.uiState.value.miniPopup)
 
