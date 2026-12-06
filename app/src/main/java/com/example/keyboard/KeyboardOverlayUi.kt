@@ -222,8 +222,15 @@ fun KeyboardOverlayUi(
                     .coerceIn(0f, (gridWidthPx - popupEstWidthPx).coerceAtLeast(0f))
                   val rowTopPx = popup.anchorRow * (keyHeightPx + rowGapPx)
                   val popupHeightPx = with(density) { (popupRows * (popupCellDp + 5f) + 10f).dp.toPx() }
-                  val rawY = (rowTopPx - popupHeightPx - with(density) { 5.dp.toPx() })
-                    .coerceAtLeast(with(density) { (-48).dp.toPx() })
+                  val topSpaceAboveGridPx = with(density) {
+                    (8f + if (settings.showSuggestions) 39f else 0f).dp.toPx()
+                  }
+                  val minSafeYPx = -topSpaceAboveGridPx + with(density) { 2.dp.toPx() }
+                  val rawY = if (popup.anchorRow == 0 && popupHeightPx + rowGapPx > topSpaceAboveGridPx) {
+                    rowTopPx + keyHeightPx + rowGapPx
+                  } else {
+                    (rowTopPx - popupHeightPx - rowGapPx).coerceAtLeast(minSafeYPx)
+                  }
                   IntOffset(rawX.roundToInt(), rawY.roundToInt())
                 }
               },

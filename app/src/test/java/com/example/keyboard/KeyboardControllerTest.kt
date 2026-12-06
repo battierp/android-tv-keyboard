@@ -116,7 +116,7 @@ class KeyboardControllerTest {
 
     val popup = controller.uiState.value.miniPopup
     assertNotNull(popup)
-    assertEquals(listOf("@", "2"), popup!!.options)
+    assertEquals(listOf("@"), popup!!.options)
     assertEquals(0, popup.selectedIndex)
 
     // Release from hold keeps popup visible; next Center tap commits '@'

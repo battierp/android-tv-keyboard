@@ -191,7 +191,7 @@ object TvKeyboardLayout {
     action = KeyAction.Character(
       lower = digit,
       upper = digit,
-      popupAlternates = listOf(symbol, digit),
+      popupAlternates = listOf(symbol),
     ),
   )
 
