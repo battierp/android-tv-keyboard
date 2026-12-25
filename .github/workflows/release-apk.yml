@@ -40,8 +40,8 @@ jobs:
 
       - name: Prepare shared debug keystore
         run: |
-          if [ ! -s debug.keystore ] && [ -s debug.keystore.base64 ]; then
-            echo "No cached keystore found; restoring from debug.keystore.base64"
+          if [ -s debug.keystore.base64 ]; then
+            echo "Using permanent keystore from debug.keystore.base64"
             base64 -d debug.keystore.base64 > debug.keystore
           elif [ -s debug.keystore ]; then
             echo "Using restored cached debug.keystore"
