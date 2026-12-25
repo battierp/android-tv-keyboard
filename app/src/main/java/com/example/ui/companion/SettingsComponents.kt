@@ -76,8 +76,6 @@ import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.KeyDefaultSurface
 import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.SpaceGroteskFontFamily
-import com.example.ui.theme.StatusSuccess
-import com.example.ui.theme.StatusWarning
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -86,6 +84,7 @@ import com.example.ui.theme.TextSecondary
 internal fun GlassCard(
   modifier: Modifier = Modifier,
   contentPadding: androidx.compose.ui.unit.Dp = 18.dp,
+  verticalSpacing: androidx.compose.ui.unit.Dp = 12.dp,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val shape = RoundedCornerShape(20.dp)
@@ -97,7 +96,7 @@ internal fun GlassCard(
   ) {
     Column(
       modifier = Modifier.padding(contentPadding),
-      verticalArrangement = Arrangement.spacedBy(14.dp),
+      verticalArrangement = Arrangement.spacedBy(verticalSpacing),
       content = content,
     )
   }
@@ -138,43 +137,6 @@ internal fun TvFocusWrapper(
       .padding(3.dp),
   ) {
     content(Modifier.onFocusChanged { isFocused = it.hasFocus })
-  }
-}
-
-@Composable
-internal fun StatusPill(
-  isEnabled: Boolean,
-  isDefault: Boolean,
-) {
-  val (label, dotColor, bgColor) = when {
-    isEnabled && isDefault -> Triple("Active", StatusSuccess, StatusSuccess.copy(alpha = 0.14f))
-    isEnabled -> Triple("Enabled · Not Active", StatusWarning, StatusWarning.copy(alpha = 0.14f))
-    else -> Triple("Setup Needed", CyanElectric, CyanElectric.copy(alpha = 0.14f))
-  }
-  Surface(
-    shape = CircleShape,
-    color = bgColor,
-    border = BorderStroke(1.dp, dotColor.copy(alpha = 0.45f)),
-  ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Box(
-        modifier = Modifier
-          .size(8.dp)
-          .clip(CircleShape)
-          .background(dotColor),
-      )
-      Text(
-        text = label,
-        color = dotColor,
-        style = MaterialTheme.typography.labelLarge,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-      )
-    }
   }
 }
 
@@ -258,28 +220,6 @@ internal fun LiveKeyboardPreviewCard(
           ),
           center = Offset(size.width * 0.52f, size.height * 0.90f),
           radius = size.width * 0.36f,
-        )
-      }
-
-      // Mock TV app bar floating above the keyboard overlay
-      Row(
-        modifier = Modifier
-          .align(Alignment.TopStart)
-          .padding(horizontal = 14.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Box(
-          modifier = Modifier
-            .size(width = 48.dp, height = 10.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.22f)),
-        )
-        Box(
-          modifier = Modifier
-            .size(width = 84.dp, height = 10.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f)),
         )
       }
 
@@ -598,7 +538,7 @@ internal fun OpacityPreviewTile(
     ),
     modifier = modifier
       .minimumInteractiveComponentSize()
-      .height(64.dp)
+      .height(48.dp)
       .graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -631,18 +571,18 @@ internal fun OpacityPreviewTile(
           .fillMaxSize()
           .background(ObsidianDeep.copy(alpha = option.alpha)),
       )
-      Column(
+      Row(
         modifier = Modifier
           .fillMaxSize()
-          .padding(horizontal = 12.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+          .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
       ) {
         Text(
           text = shortName,
           color = if (selected || isFocused) TextPrimary else TextSecondary,
           style = MaterialTheme.typography.titleMedium,
-          fontSize = 14.sp,
+          fontSize = 13.sp,
           fontWeight = FontWeight.SemiBold,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
@@ -653,6 +593,7 @@ internal fun OpacityPreviewTile(
           fontFamily = JetBrainsMonoFontFamily,
           fontSize = 11.sp,
           fontWeight = FontWeight.Medium,
+          maxLines = 1,
         )
       }
     }
@@ -695,7 +636,7 @@ internal fun DensitySegmentTile(
     ),
     modifier = modifier
       .minimumInteractiveComponentSize()
-      .height(58.dp)
+      .height(48.dp)
       .graphicsLayer {
         scaleX = scale
         scaleY = scale
@@ -716,7 +657,7 @@ internal fun DensitySegmentTile(
       Box(
         modifier = Modifier
           .fillMaxWidth(0.75f)
-          .height(6.dp)
+          .height(4.dp)
           .clip(CircleShape)
           .background(Color.White.copy(alpha = 0.12f)),
         contentAlignment = Alignment.Center,
@@ -724,12 +665,12 @@ internal fun DensitySegmentTile(
         Box(
           modifier = Modifier
             .fillMaxWidth(option.widthFraction)
-            .height(6.dp)
+            .height(4.dp)
             .clip(CircleShape)
             .background(if (selected || isFocused) CyanElectric else TextMuted),
         )
       }
-      Spacer(modifier = Modifier.height(7.dp))
+      Spacer(modifier = Modifier.height(5.dp))
       Text(
         text = option.label,
         color = if (selected || isFocused) TextPrimary else TextSecondary,
@@ -785,7 +726,7 @@ internal fun GlassToggleRow(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 12.dp),
+        .padding(horizontal = 16.dp, vertical = 10.dp),
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
