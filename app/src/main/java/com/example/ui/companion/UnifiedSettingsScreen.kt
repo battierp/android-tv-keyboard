@@ -106,7 +106,7 @@ fun UnifiedSettingsScreen(
         .fillMaxSize()
         .widthIn(max = 1280.dp)
         .align(Alignment.TopCenter)
-        .padding(horizontal = 24.dp, vertical = 14.dp),
+        .padding(horizontal = 24.dp, vertical = 12.dp),
     ) {
       val isWideLayout = maxWidth >= 820.dp
 
@@ -132,7 +132,7 @@ fun UnifiedSettingsScreen(
                 .weight(0.57f)
                 .fillMaxHeight()
                 .verticalScroll(leftScrollState),
-              verticalArrangement = Arrangement.spacedBy(12.dp),
+              verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
               AnimatedVisibility(visible = !isFullyActivated) {
                 ActivationWizardCard(
@@ -169,7 +169,7 @@ fun UnifiedSettingsScreen(
                 )
               }
 
-              Spacer(modifier = Modifier.height(6.dp))
+              Spacer(modifier = Modifier.height(2.dp))
             }
 
             // Right pinned column: live keyboard preview

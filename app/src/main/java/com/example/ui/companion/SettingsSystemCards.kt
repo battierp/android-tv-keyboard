@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -288,7 +289,12 @@ internal fun SwitchKeyboardCard(
   onSelectKeyboardClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  GlassCard(modifier = modifier, contentPadding = 16.dp) {
+  GlassCard(
+    modifier = modifier,
+    horizontalPadding = 14.dp,
+    verticalPadding = 10.dp,
+    verticalSpacing = 6.dp,
+  ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -309,7 +315,8 @@ internal fun SwitchKeyboardCard(
       text = "Choose between Lumina Keys and other TV keyboards.",
       style = MaterialTheme.typography.bodyMedium,
       color = TextSecondary,
-      fontSize = 13.sp,
+      fontSize = 12.sp,
+      lineHeight = 16.sp,
     )
     TvFocusWrapper(
       shape = RoundedCornerShape(22.dp),
@@ -317,6 +324,7 @@ internal fun SwitchKeyboardCard(
     ) { focusModifier ->
       FilledTonalButton(
         onClick = onSelectKeyboardClick,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
         colors = ButtonDefaults.filledTonalButtonColors(
           containerColor = GlassElevated,
           contentColor = TextPrimary,
@@ -326,7 +334,7 @@ internal fun SwitchKeyboardCard(
           .minimumInteractiveComponentSize()
           .testTag("switch_keyboard_section_button"),
       ) {
-        Text("Switch", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        Text("Switch", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
       }
     }
   }
@@ -342,7 +350,12 @@ internal fun AppUpdatesCard(
   onRetryInstallClick: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  GlassCard(modifier = modifier, contentPadding = 16.dp) {
+  GlassCard(
+    modifier = modifier,
+    horizontalPadding = 14.dp,
+    verticalPadding = 10.dp,
+    verticalSpacing = 6.dp,
+  ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -399,7 +412,8 @@ internal fun AppUpdatesCard(
           text = stringResource(R.string.updater_card_desc),
           style = MaterialTheme.typography.bodyMedium,
           color = TextSecondary,
-          fontSize = 13.sp,
+          fontSize = 12.sp,
+          lineHeight = 16.sp,
         )
       }
       UpdateCheckResult.Checking -> {
@@ -407,7 +421,8 @@ internal fun AppUpdatesCard(
           text = "Checking GitHub Releases...",
           style = MaterialTheme.typography.bodyMedium,
           color = CyanSoft,
-          fontSize = 13.sp,
+          fontSize = 12.sp,
+          lineHeight = 16.sp,
         )
       }
       is UpdateCheckResult.Error -> {
@@ -466,6 +481,7 @@ internal fun AppUpdatesCard(
             moveFocusToUpdateOnCheck = true
             onCheckForUpdatesClick()
           },
+          contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
           colors = ButtonDefaults.buttonColors(
             containerColor = if (hasUpdateActionButton) GlassElevated else CyanElectric,
             contentColor = if (hasUpdateActionButton) TextPrimary else ObsidianDeep,
@@ -515,6 +531,7 @@ internal fun AppUpdatesCard(
                 }
               }
             },
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             colors = ButtonDefaults.buttonColors(
               containerColor = CyanElectric,
               contentColor = ObsidianDeep,

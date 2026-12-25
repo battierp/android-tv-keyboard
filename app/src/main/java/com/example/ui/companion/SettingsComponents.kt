@@ -84,6 +84,8 @@ import com.example.ui.theme.TextSecondary
 internal fun GlassCard(
   modifier: Modifier = Modifier,
   contentPadding: androidx.compose.ui.unit.Dp = 18.dp,
+  horizontalPadding: androidx.compose.ui.unit.Dp = contentPadding,
+  verticalPadding: androidx.compose.ui.unit.Dp = contentPadding,
   verticalSpacing: androidx.compose.ui.unit.Dp = 12.dp,
   content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -95,7 +97,7 @@ internal fun GlassCard(
     modifier = modifier,
   ) {
     Column(
-      modifier = Modifier.padding(contentPadding),
+      modifier = Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding),
       verticalArrangement = Arrangement.spacedBy(verticalSpacing),
       content = content,
     )
@@ -475,19 +477,24 @@ internal fun ColorSwatchTile(
     contentAlignment = Alignment.Center,
   ) {
     Box(
-      modifier = Modifier
-        .size(24.dp)
-        .clip(CircleShape)
-        .background(option.color)
-        .then(
-          if (selected || isFocused) {
-            Modifier.shadow(elevation = 6.dp, shape = CircleShape, ambientColor = option.color, spotColor = option.color)
-          } else {
-            Modifier
-          }
-        ),
+      modifier = Modifier.size(30.dp),
       contentAlignment = Alignment.Center,
     ) {
+      // Draw unconditionally on Canvas so TV GPUs never drop the dot when toggling focus/selection
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        if (selected || isFocused) {
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(option.color.copy(alpha = 0.55f), Color.Transparent),
+            ),
+            radius = size.minDimension / 2f,
+          )
+        }
+        drawCircle(
+          color = option.color,
+          radius = 12.dp.toPx(),
+        )
+      }
       if (selected) {
         Icon(
           imageVector = Icons.Rounded.Check,
