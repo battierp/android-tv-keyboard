@@ -40,10 +40,14 @@ jobs:
 
       - name: Prepare shared debug keystore
         run: |
-          if [ -s debug.keystore.base64 ]; then
+          if [ ! -s debug.keystore ] && [ -s debug.keystore.base64 ]; then
+            echo "No cached keystore found; restoring from debug.keystore.base64"
             base64 -d debug.keystore.base64 > debug.keystore
+          elif [ -s debug.keystore ]; then
+            echo "Using restored cached debug.keystore"
           fi
           if [ ! -s debug.keystore ]; then
+            echo "Generating new shared debug.keystore"
             keytool -genkeypair -v \
               -keystore debug.keystore \
               -storepass android \
@@ -54,6 +58,8 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          echo "Active signing certificate fingerprint:"
+          keytool -list -v -keystore debug.keystore -storepass android | grep -E "Alias name:|SHA256:" || true
           chmod +x gradlew
 
       - name: Compute release version
@@ -76,6 +82,7 @@ jobs:
           STORE_PASSWORD: android
           KEY_PASSWORD: android
         run: |
+          rm -f "${KEYSTORE_PATH}"
           cp debug.keystore "${KEYSTORE_PATH}"
           keytool -changealias \
             -keystore "${KEYSTORE_PATH}" \
