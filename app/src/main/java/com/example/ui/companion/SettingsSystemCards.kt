@@ -1,24 +1,17 @@
 package com.example.ui.companion
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Refresh
@@ -31,8 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -45,19 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
@@ -68,7 +54,6 @@ import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.CyanSoft
 import com.example.ui.theme.GlassBorder
 import com.example.ui.theme.GlassElevated
-import com.example.ui.theme.GlassFocusBorder
 import com.example.ui.theme.ObsidianDeep
 import com.example.ui.theme.StatusSuccess
 import com.example.ui.theme.StatusWarning
@@ -293,181 +278,6 @@ private fun SetupStepItem(
           color = if (completed) StatusSuccess else TextMuted,
         )
       }
-    }
-  }
-}
-
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-internal fun SystemTestInputCard(
-  systemTestText: String,
-  onSystemTestTextChange: (String) -> Unit,
-  onClearTestText: () -> Unit,
-  modifier: Modifier = Modifier,
-) {
-  GlassCard(modifier = modifier.fillMaxWidth(), contentPadding = 16.dp) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-        text = "TEST KEYBOARD",
-        style = MaterialTheme.typography.labelSmall,
-        color = CyanSoft,
-        letterSpacing = 1.6.sp,
-        fontWeight = FontWeight.SemiBold,
-      )
-      if (systemTestText.isNotEmpty()) {
-        TvFocusWrapper(shape = RoundedCornerShape(16.dp)) { focusModifier ->
-          OutlinedButton(
-            onClick = onClearTestText,
-            border = BorderStroke(1.dp, GlassBorder),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary),
-            modifier = focusModifier
-              .focusProperties {
-                left = FocusRequester.Cancel
-                right = FocusRequester.Cancel
-              }
-              .minimumInteractiveComponentSize()
-              .testTag("clear_test_field_button"),
-          ) {
-            Icon(
-              painter = painterResource(R.drawable.ic_delete_sweep),
-              contentDescription = null,
-              modifier = Modifier.size(15.dp),
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(stringResource(R.string.playground_clear), fontSize = 12.sp)
-          }
-        }
-      }
-    }
-
-    var isEditingTestField by remember { mutableStateOf(false) }
-    var isTestBoxFocused by remember { mutableStateOf(false) }
-    var editFieldGainedFocus by remember { mutableStateOf(false) }
-    var returnFocusToBrowseBox by remember { mutableStateOf(false) }
-    val browseBoxFocusRequester = remember { FocusRequester() }
-    val editFieldFocusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
-
-    LaunchedEffect(isEditingTestField) {
-      if (isEditingTestField) {
-        editFieldFocusRequester.requestFocus()
-        keyboardController?.show()
-      }
-    }
-
-    LaunchedEffect(isEditingTestField, returnFocusToBrowseBox) {
-      if (!isEditingTestField && returnFocusToBrowseBox) {
-        returnFocusToBrowseBox = false
-        browseBoxFocusRequester.requestFocus()
-      }
-    }
-
-    BackHandler(enabled = isEditingTestField) {
-      keyboardController?.hide()
-      returnFocusToBrowseBox = true
-      isEditingTestField = false
-    }
-
-    Box(
-      modifier = Modifier
-        .fillMaxWidth()
-        .focusRequester(browseBoxFocusRequester)
-        .clip(RoundedCornerShape(12.dp))
-        .then(
-          if (isTestBoxFocused && !isEditingTestField) {
-            Modifier
-              .shadow(
-                elevation = 10.dp,
-                shape = RoundedCornerShape(12.dp),
-                ambientColor = CyanElectric,
-                spotColor = CyanElectric,
-              )
-              .border(2.dp, GlassFocusBorder, RoundedCornerShape(12.dp))
-          } else {
-            Modifier
-          }
-        )
-        .onFocusChanged { isTestBoxFocused = it.hasFocus }
-        .then(
-          if (!isEditingTestField) {
-            Modifier
-              .focusProperties {
-                left = FocusRequester.Cancel
-                right = FocusRequester.Cancel
-              }
-              .clickable {
-                editFieldGainedFocus = false
-                isEditingTestField = true
-              }
-              .testTag("system_ime_test_field")
-          } else {
-            Modifier
-          }
-        )
-        .padding(3.dp),
-    ) {
-      OutlinedTextField(
-        value = systemTestText,
-        onValueChange = onSystemTestTextChange,
-        enabled = isEditingTestField,
-        placeholder = { Text(stringResource(R.string.playground_system_field_placeholder), fontSize = 14.sp) },
-        supportingText = {
-          Text(
-            text = if (isEditingTestField) {
-              "Press Done or Back to exit."
-            } else {
-              "Press OK to try your live keyboard."
-            },
-            fontSize = 12.sp,
-          )
-        },
-        singleLine = true,
-        shape = RoundedCornerShape(10.dp),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(
-          onDone = {
-            keyboardController?.hide()
-            returnFocusToBrowseBox = true
-            isEditingTestField = false
-          },
-        ),
-        colors = OutlinedTextFieldDefaults.colors(
-          focusedBorderColor = CyanElectric,
-          unfocusedBorderColor = GlassBorder,
-          focusedLabelColor = CyanSoft,
-          cursorColor = CyanElectric,
-          focusedSupportingTextColor = CyanSoft,
-          focusedContainerColor = Color(0x660F172A),
-          unfocusedContainerColor = Color(0x550F172A),
-          disabledContainerColor = Color(0x550F172A),
-          disabledTextColor = TextPrimary,
-          disabledBorderColor = if (isTestBoxFocused) GlassFocusBorder else GlassBorder,
-          disabledPlaceholderColor = TextMuted,
-          disabledSupportingTextColor = if (isTestBoxFocused) CyanSoft else TextMuted,
-        ),
-        modifier = Modifier
-          .fillMaxWidth()
-          .then(
-            if (isEditingTestField) {
-              Modifier
-                .focusRequester(editFieldFocusRequester)
-                .onFocusChanged { state ->
-                  if (state.hasFocus) {
-                    editFieldGainedFocus = true
-                  } else if (editFieldGainedFocus) {
-                    isEditingTestField = false
-                  }
-                }
-                .testTag("system_ime_test_field_editor")
-            } else {
-              Modifier
-            }
-          ),
-      )
     }
   }
 }

@@ -155,8 +155,6 @@ fun LuminaCompanionApp(
         onEnableKeyboardClick = { viewModel.openSystemKeyboardSettings(context) },
         onSelectKeyboardClick = { viewModel.showSystemKeyboardPicker() },
         onRefreshStatusClick = { viewModel.refreshSystemImeStatus() },
-        onSystemTestTextChange = { viewModel.updateSystemTestText(it) },
-        onClearTestText = { viewModel.clearSystemTestText() },
         onKeyTextColorSelected = { viewModel.setKeyTextColor(it) },
         onOverlayOpacitySelected = { viewModel.setOverlayOpacity(it) },
         onKeyDensitySelected = { viewModel.setKeyDensity(it) },

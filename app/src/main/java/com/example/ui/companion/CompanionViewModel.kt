@@ -47,7 +47,6 @@ data class CompanionStatusUiState(
   val isImeDefault: Boolean = false,
   val hasHardwareKeyboard: Boolean = false,
   val settingsFallbackNotice: Boolean = false,
-  val systemTestText: String = "",
   val updateCheckResult: UpdateCheckResult = UpdateCheckResult.Idle,
   val updateInstallState: UpdateInstallState = UpdateInstallState.Idle,
   val downloadedApkTag: String? = null,
@@ -133,14 +132,6 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun showSystemKeyboardPicker() {
     imm?.showInputMethodPicker()
-  }
-
-  fun updateSystemTestText(value: String) {
-    _statusState.update { it.copy(systemTestText = value) }
-  }
-
-  fun clearSystemTestText() {
-    _statusState.update { it.copy(systemTestText = "") }
   }
 
   fun checkForUpdates() {

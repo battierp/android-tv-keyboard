@@ -63,8 +63,6 @@ fun UnifiedSettingsScreen(
   onEnableKeyboardClick: () -> Unit,
   onSelectKeyboardClick: () -> Unit,
   onRefreshStatusClick: () -> Unit,
-  onSystemTestTextChange: (String) -> Unit,
-  onClearTestText: () -> Unit,
   onKeyTextColorSelected: (KeyTextColor) -> Unit,
   onOverlayOpacitySelected: (OverlayOpacity) -> Unit,
   onKeyDensitySelected: (KeyDensity) -> Unit,
@@ -138,28 +136,13 @@ fun UnifiedSettingsScreen(
               .weight(1f),
             horizontalArrangement = Arrangement.spacedBy(20.dp),
           ) {
-            // Left pinned column: live keyboard preview + test input
-            Column(
-              modifier = Modifier
-                .weight(0.43f)
-                .fillMaxHeight(),
-              verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-              LiveKeyboardPreviewCard(settings = settings)
-              SystemTestInputCard(
-                systemTestText = statusState.systemTestText,
-                onSystemTestTextChange = onSystemTestTextChange,
-                onClearTestText = onClearTestText,
-              )
-            }
-
-            // Right scrollable column: setup + appearance + compact bottom actions
-            val rightScrollState = rememberScrollState()
+            // Left scrollable column: setup + appearance + compact bottom actions
+            val leftScrollState = rememberScrollState()
             Column(
               modifier = Modifier
                 .weight(0.57f)
                 .fillMaxHeight()
-                .verticalScroll(rightScrollState),
+                .verticalScroll(leftScrollState),
               verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
               AnimatedVisibility(visible = !isFullyActivated) {
@@ -199,6 +182,16 @@ fun UnifiedSettingsScreen(
 
               Spacer(modifier = Modifier.height(6.dp))
             }
+
+            // Right pinned column: live keyboard preview
+            Column(
+              modifier = Modifier
+                .weight(0.43f)
+                .fillMaxHeight(),
+              verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+              LiveKeyboardPreviewCard(settings = settings)
+            }
           }
         } else {
           // Graceful single-column layout for compact/portrait windows
@@ -220,12 +213,6 @@ fun UnifiedSettingsScreen(
                 onRefreshStatusClick = onRefreshStatusClick,
               )
             }
-
-            SystemTestInputCard(
-              systemTestText = statusState.systemTestText,
-              onSystemTestTextChange = onSystemTestTextChange,
-              onClearTestText = onClearTestText,
-            )
 
             AppearanceCard(
               settings = settings,
