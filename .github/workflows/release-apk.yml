@@ -40,11 +40,13 @@ jobs:
 
       - name: Prepare shared debug keystore
         run: |
+          NEED_PERSIST=false
           if [ -s debug.keystore.base64 ]; then
             echo "Using permanent keystore from debug.keystore.base64"
             base64 -d debug.keystore.base64 > debug.keystore
           elif [ -s debug.keystore ]; then
             echo "Using restored cached debug.keystore"
+            NEED_PERSIST=true
           fi
           if [ ! -s debug.keystore ]; then
             echo "Generating new shared debug.keystore"
@@ -57,6 +59,18 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+            NEED_PERSIST=true
+          fi
+          if [ "${NEED_PERSIST}" = "true" ] && [[ "${GITHUB_REF}" == refs/heads/* ]]; then
+            echo "Persisting debug.keystore.base64 to repo so signing key never expires"
+            base64 -w 0 debug.keystore > debug.keystore.base64
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add debug.keystore.base64
+            if ! git diff --cached --quiet; then
+              git commit -m "chore: persist signing keystore [skip ci]"
+              git push origin "HEAD:${GITHUB_REF_NAME}" || echo "Warning: could not push debug.keystore.base64"
+            fi
           fi
           echo "Active signing certificate fingerprint:"
           keytool -list -v -keystore debug.keystore -storepass android | grep -E "Alias name:|SHA256:" || true
