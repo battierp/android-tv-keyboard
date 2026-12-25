@@ -204,7 +204,7 @@ class KeyboardControllerTest {
   @Test
   fun `suggestions remain empty until typing starts and clear after selecting a word`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
-    val controller = KeyboardController(scope)
+    val controller = KeyboardController(scope, dictionary = OfflineTrieDictionary())
     controller.settings = KeyboardSettings(showSuggestions = true)
     val target = FakeTextTarget()
     controller.attachTarget(target)
@@ -298,7 +298,7 @@ class KeyboardControllerTest {
   @Test
   fun `bottom row voice and settings keys work and keyboard wraps horizontally without wrapping vertically`() = runTest {
     val scope = TestScope(StandardTestDispatcher(testScheduler))
-    val controller = KeyboardController(scope)
+    val controller = KeyboardController(scope, dictionary = OfflineTrieDictionary())
     val target = FakeTextTarget()
     controller.attachTarget(target)
 

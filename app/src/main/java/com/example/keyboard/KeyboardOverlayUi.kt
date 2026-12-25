@@ -1,8 +1,5 @@
 package com.example.keyboard
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -29,24 +26,17 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.KeyboardCapslock
-import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -59,6 +49,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -401,15 +392,11 @@ private fun KeyboardKeycap(
   keySurfaceAlpha: Float,
   modifier: Modifier = Modifier,
 ) {
-  val scale by animateFloatAsState(
-    targetValue = when {
-      isPressed -> 0.94f
-      isFocused -> 1.06f
-      else -> 1f
-    },
-    animationSpec = spring(stiffness = Spring.StiffnessMedium),
-    label = "key_scale",
-  )
+  val scale = when {
+    isPressed -> 0.94f
+    isFocused -> 1.06f
+    else -> 1f
+  }
 
   val isPrimaryAction = keySpec.action == KeyAction.PrimaryAction
   val isShiftActive = keySpec.action == KeyAction.CaseToggle && shiftState != ShiftState.OFF
@@ -440,11 +427,17 @@ private fun KeyboardKeycap(
   Box(
     modifier = modifier
       .zIndex(if (isFocused || isPopupAnchor) 4f else 0f)
-      .graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-        alpha = if (isDimmed) 0.22f else 1f
-      }
+      .then(
+        if (isFocused || isPressed || isDimmed) {
+          Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            alpha = if (isDimmed) 0.22f else 1f
+          }
+        } else {
+          Modifier
+        }
+      )
       .then(
         if (isFocused) {
           Modifier.shadow(
@@ -558,7 +551,9 @@ private fun KeyboardKeycap(
         }
         KeyAction.VoiceInput -> {
           Icon(
-            imageVector = if (isVoiceListening) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
+            painter = painterResource(
+              if (isVoiceListening) R.drawable.ic_graphic_eq else R.drawable.ic_mic
+            ),
             contentDescription = stringResource(R.string.cd_voice_input),
             tint = when {
               isVoiceListening -> StatusWarning
@@ -579,11 +574,13 @@ private fun KeyboardKeycap(
         KeyAction.CaseToggle -> {
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
-              imageVector = if (shiftState == ShiftState.CAPS_LOCK) {
-                Icons.Rounded.KeyboardCapslock
-              } else {
-                Icons.Rounded.ArrowUpward
-              },
+              painter = painterResource(
+                if (shiftState == ShiftState.CAPS_LOCK) {
+                  R.drawable.ic_keyboard_capslock
+                } else {
+                  R.drawable.ic_arrow_upward
+                }
+              ),
               contentDescription = stringResource(R.string.cd_shift_key),
               tint = if (isShiftActive || isFocused) accentColor else TextPrimary,
               modifier = Modifier.size((18f * contentScale).dp),
@@ -601,7 +598,7 @@ private fun KeyboardKeycap(
         }
         KeyAction.Backspace -> {
           Icon(
-            imageVector = Icons.AutoMirrored.Rounded.Backspace,
+            painter = painterResource(R.drawable.ic_backspace),
             contentDescription = stringResource(R.string.cd_backspace_key),
             tint = if (isFocused) accentColor else TextPrimary,
             modifier = Modifier.size((18f * contentScale).dp),
@@ -645,23 +642,44 @@ private fun KeyboardKeycap(
           }
         }
         KeyAction.PrimaryAction -> {
-          val icon = when (imeActionLabel) {
-            ImeActionLabel.SEARCH -> Icons.Rounded.Search
-            ImeActionLabel.GO, ImeActionLabel.NEXT -> Icons.Rounded.ArrowForward
-            ImeActionLabel.SEND -> Icons.AutoMirrored.Rounded.Send
-            ImeActionLabel.DONE -> Icons.Rounded.Check
-            ImeActionLabel.ENTER -> Icons.AutoMirrored.Rounded.KeyboardReturn
-          }
+          val iconTint = if (isFocused) TextPrimary else accentColor
+          val iconModifier = Modifier.size((16f * contentScale).dp)
           Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy((5f * contentScale).dp),
           ) {
-            Icon(
-              imageVector = icon,
-              contentDescription = imeActionLabel.label,
-              tint = if (isFocused) TextPrimary else accentColor,
-              modifier = Modifier.size((16f * contentScale).dp),
-            )
+            when (imeActionLabel) {
+              ImeActionLabel.SEARCH -> Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = imeActionLabel.label,
+                tint = iconTint,
+                modifier = iconModifier,
+              )
+              ImeActionLabel.GO, ImeActionLabel.NEXT -> Icon(
+                imageVector = Icons.Rounded.ArrowForward,
+                contentDescription = imeActionLabel.label,
+                tint = iconTint,
+                modifier = iconModifier,
+              )
+              ImeActionLabel.SEND -> Icon(
+                imageVector = Icons.AutoMirrored.Rounded.Send,
+                contentDescription = imeActionLabel.label,
+                tint = iconTint,
+                modifier = iconModifier,
+              )
+              ImeActionLabel.DONE -> Icon(
+                imageVector = Icons.Rounded.Check,
+                contentDescription = imeActionLabel.label,
+                tint = iconTint,
+                modifier = iconModifier,
+              )
+              ImeActionLabel.ENTER -> Icon(
+                painter = painterResource(R.drawable.ic_keyboard_return),
+                contentDescription = imeActionLabel.label,
+                tint = iconTint,
+                modifier = iconModifier,
+              )
+            }
             Text(
               text = imeActionLabel.label,
               color = TextPrimary,

@@ -2,7 +2,9 @@ package com.example.keyboard
 
 import com.example.data.KeyboardSettings
 import kotlin.math.abs
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Abstraction over Android's InputConnection or the Companion Playground input box so the
@@ -30,7 +33,8 @@ interface TextInputTarget {
 
 class KeyboardController(
   private val scope: CoroutineScope,
-  private val dictionary: OfflineTrieDictionary = OfflineTrieDictionary(),
+  private var dictionary: OfflineTrieDictionary? = null,
+  private val dictionaryDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
   private val _uiState = MutableStateFlow(KeyboardUiState())
   val uiState: StateFlow<KeyboardUiState> = _uiState.asStateFlow()
@@ -38,12 +42,16 @@ class KeyboardController(
   var settings: KeyboardSettings = KeyboardSettings()
     set(value) {
       field = value
+      if (value.showSuggestions) {
+        ensureDictionaryLoaded()
+      }
       refreshSuggestionsFromTarget()
     }
 
   private var target: TextInputTarget? = null
   private var holdJob: Job? = null
   private var bannerJob: Job? = null
+  private var dictionaryLoadJob: Job? = null
   private var longPressTriggeredForCurrentPress = false
   private var preferredNormalizedX: Float? = null
 
@@ -65,7 +73,8 @@ class KeyboardController(
     val before = activeTarget.getTextBeforeCursor(32)
     val word = extractTrailingWord(before)
     val suggestions = if (settings.showSuggestions) {
-      dictionary.suggest(word)
+      ensureDictionaryLoaded()
+      dictionary?.suggest(word).orEmpty()
     } else {
       emptyList()
     }
@@ -77,10 +86,21 @@ class KeyboardController(
     }
   }
 
+  private fun ensureDictionaryLoaded() {
+    if (dictionary != null || dictionaryLoadJob?.isActive == true) return
+    dictionaryLoadJob = scope.launch {
+      val loaded = withContext(dictionaryDispatcher) {
+        OfflineTrieDictionary()
+      }
+      dictionary = loaded
+      refreshSuggestionsFromTarget()
+    }
+  }
+
   private fun refreshSuggestionsFromTarget() {
     val currentWord = _uiState.value.composingWord
     val suggestions = if (settings.showSuggestions) {
-      dictionary.suggest(currentWord)
+      dictionary?.suggest(currentWord).orEmpty()
     } else {
       emptyList()
     }

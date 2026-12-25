@@ -59,13 +59,23 @@ class TvKeyboardService : InputMethodService() {
     super.onCreate()
     lifecycleOwner.onCreate()
     preferencesRepository = KeyboardPreferencesRepository(applicationContext)
-    controller = KeyboardController(serviceScope)
+    val initialSettings = preferencesRepository.cachedSettings()
+    settingsState.value = initialSettings
+    controller = KeyboardController(serviceScope).also {
+      it.settings = initialSettings
+    }
 
     preferencesRepository.settingsFlow
       .onEach { updated ->
+        val previous = settingsState.value
         settingsState.value = updated
         controller.settings = updated
-        inputComposeView?.requestLayout()
+        if (
+          previous.keyDensity != updated.keyDensity ||
+          previous.showSuggestions != updated.showSuggestions
+        ) {
+          inputComposeView?.requestLayout()
+        }
       }
       .launchIn(serviceScope)
   }

@@ -32,16 +32,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.InstallMobile
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -205,7 +197,7 @@ fun UnifiedSettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Icon(
-              imageVector = Icons.Rounded.WarningAmber,
+              painter = painterResource(R.drawable.ic_warning_amber),
               contentDescription = null,
               tint = StatusWarning,
             )
@@ -360,7 +352,7 @@ fun UnifiedSettingsScreen(
                     .testTag("choose_current_keyboard_button"),
                 ) {
                   Icon(
-                    imageVector = Icons.Rounded.Keyboard,
+                    painter = painterResource(R.drawable.ic_keyboard),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                   )
@@ -418,7 +410,7 @@ fun UnifiedSettingsScreen(
                     .testTag("clear_test_field_button"),
                 ) {
                   Icon(
-                    imageVector = Icons.Rounded.DeleteSweep,
+                    painter = painterResource(R.drawable.ic_delete_sweep),
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
                   )
@@ -704,7 +696,7 @@ fun UnifiedSettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
           ) {
             Icon(
-              imageVector = Icons.Rounded.Keyboard,
+              painter = painterResource(R.drawable.ic_keyboard),
               contentDescription = null,
               tint = BrightGold,
             )
@@ -738,7 +730,7 @@ fun UnifiedSettingsScreen(
                 .testTag("switch_keyboard_section_button"),
             ) {
               Icon(
-                imageVector = Icons.Rounded.Keyboard,
+                painter = painterResource(R.drawable.ic_keyboard),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
               )
@@ -768,7 +760,7 @@ fun UnifiedSettingsScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             Icon(
-              imageVector = Icons.Rounded.SystemUpdate,
+              painter = painterResource(R.drawable.ic_system_update),
               contentDescription = null,
               tint = BrightGold,
             )
@@ -841,7 +833,7 @@ fun UnifiedSettingsScreen(
                   Text("Checking...", fontWeight = FontWeight.SemiBold)
                 } else {
                   Icon(
-                    imageVector = Icons.Rounded.CloudDownload,
+                    painter = painterResource(R.drawable.ic_cloud_download),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                   )
@@ -882,7 +874,7 @@ fun UnifiedSettingsScreen(
                     .testTag("download_and_install_button"),
                 ) {
                   Icon(
-                    imageVector = Icons.Rounded.InstallMobile,
+                    painter = painterResource(R.drawable.ic_install_mobile),
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                   )
@@ -917,16 +909,21 @@ fun UnifiedSettingsScreen(
                   horizontalArrangement = Arrangement.spacedBy(6.dp),
                   modifier = Modifier.align(Alignment.CenterVertically),
                 ) {
-                  Icon(
-                    imageVector = if (result.release.isNewerThanCurrent) {
-                      Icons.Rounded.SystemUpdate
-                    } else {
-                      Icons.Rounded.CheckCircle
-                    },
-                    contentDescription = null,
-                    tint = if (result.release.isNewerThanCurrent) BrightGold else StatusSuccess,
-                    modifier = Modifier.size(18.dp),
-                  )
+                  if (result.release.isNewerThanCurrent) {
+                    Icon(
+                      painter = painterResource(R.drawable.ic_system_update),
+                      contentDescription = null,
+                      tint = BrightGold,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  } else {
+                    Icon(
+                      imageVector = Icons.Rounded.CheckCircle,
+                      contentDescription = null,
+                      tint = StatusSuccess,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  }
                   Text(
                     text = if (result.release.isNewerThanCurrent) {
                       if (result.release.apkDownloadUrl != null) {
@@ -1008,7 +1005,7 @@ fun UnifiedSettingsScreen(
                           .testTag("grant_install_permission_button"),
                       ) {
                         Icon(
-                          imageVector = Icons.Rounded.Security,
+                          painter = painterResource(R.drawable.ic_security),
                           contentDescription = null,
                           modifier = Modifier.size(16.dp),
                         )
@@ -1343,12 +1340,21 @@ private fun SetupStepItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Icon(
-          imageVector = if (completed) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-          contentDescription = null,
-          tint = if (completed) StatusSuccess else accentColor,
-          modifier = Modifier.size(18.dp),
-        )
+        if (completed) {
+          Icon(
+            imageVector = Icons.Rounded.CheckCircle,
+            contentDescription = null,
+            tint = StatusSuccess,
+            modifier = Modifier.size(18.dp),
+          )
+        } else {
+          Icon(
+            painter = painterResource(R.drawable.ic_radio_button_unchecked),
+            contentDescription = null,
+            tint = accentColor,
+            modifier = Modifier.size(18.dp),
+          )
+        }
         Text(
           text = title,
           style = MaterialTheme.typography.titleMedium,

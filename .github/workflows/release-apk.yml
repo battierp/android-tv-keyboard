@@ -70,11 +70,23 @@ jobs:
       - name: Run keyboard unit tests
         run: ./gradlew :app:testDebugUnitTest --tests "com.example.keyboard.KeyboardControllerTest" --no-daemon
 
-      - name: Build TV-compatible APK
-        run: ./gradlew :app:assembleDebug -PappVersionCode=${{ env.APP_VERSION_CODE }} -PappVersionName=${{ env.RELEASE_VERSION }} -PgithubRepo=${{ github.repository }} --no-daemon
+      - name: Build optimized TV-compatible release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release-upload.jks
+          STORE_PASSWORD: android
+          KEY_PASSWORD: android
+        run: |
+          cp debug.keystore "${KEYSTORE_PATH}"
+          keytool -changealias \
+            -keystore "${KEYSTORE_PATH}" \
+            -storepass "${STORE_PASSWORD}" \
+            -alias androiddebugkey \
+            -destalias upload \
+            -keypass "${KEY_PASSWORD}"
+          ./gradlew :app:assembleRelease -PappVersionCode=${{ env.APP_VERSION_CODE }} -PappVersionName=${{ env.RELEASE_VERSION }} -PgithubRepo=${{ github.repository }} --no-daemon
 
       - name: Prepare release asset
-        run: cp app/build/outputs/apk/debug/app-debug.apk "lumina-keys-tv-v${{ env.RELEASE_VERSION }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "lumina-keys-tv-v${{ env.RELEASE_VERSION }}.apk"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v6

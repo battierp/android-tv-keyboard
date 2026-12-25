@@ -63,7 +63,7 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
     .stateIn(
       scope = viewModelScope,
       started = SharingStarted.WhileSubscribed(5_000),
-      initialValue = KeyboardSettings(),
+      initialValue = repository.cachedSettings(),
     )
 
   private val _statusState = MutableStateFlow(CompanionStatusUiState())
@@ -71,9 +71,6 @@ class CompanionViewModel(application: Application) : AndroidViewModel(applicatio
 
   init {
     refreshSystemImeStatus()
-    if (BuildConfig.GITHUB_REPO.isNotBlank()) {
-      checkForUpdates()
-    }
   }
 
   fun refreshSystemImeStatus() {
